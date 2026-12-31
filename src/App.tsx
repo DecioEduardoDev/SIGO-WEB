@@ -20,7 +20,15 @@ function Login() {
     setCarregando(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
     setCarregando(false);
-    if (error) { setErro('E-mail ou senha inválidos. Confira e tente de novo.'); return; }
+    if (error) {
+      const m = error.message || '';
+      if (/invalid api key/i.test(m)) setErro('Chave pública inválida na Cloudflare (VITE_SUPABASE_ANON_KEY). Confira se é a anon/publishable do projeto AcraacProject_2026.');
+      else if (/invalid login credentials/i.test(m)) setErro('E-mail ou senha inválidos. Use o mesmo login do SIGO desktop.');
+      else if (/email not confirmed/i.test(m)) setErro('E-mail ainda não confirmado no Supabase Auth.');
+      else if (/failed to fetch|network/i.test(m)) setErro('Sem conexão com o Supabase. Confira a VITE_SUPABASE_URL.');
+      else setErro(`Não foi possível entrar: ${m}`);
+      return;
+    }
     navigate('/');
   }
 
