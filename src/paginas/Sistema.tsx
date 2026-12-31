@@ -30,7 +30,7 @@ export function PortalAdmin({ vinculo }: { vinculo: Vinculo | null }) {
         const { data: ps } = await supabase.from('pessoas')
           .select('id,nome,nome_social').in('id', ids);
         nomes = Object.fromEntries((ps ?? [])
-          .map((p) => [p.id, nomeExibicao(p as never)]));
+          .map((p) => [p.id, nomeExibicao(p as never) || (p as {email?:string}).email || 'Funcionário']));
       }
       setDoadores(Object.entries(por).map(([id, v]) => ({
         nome: nomes[id] ?? '—', ...v })).sort((a, b) => b.total - a.total));
@@ -96,7 +96,7 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
         const { data: ps } = await supabase.from('pessoas')
           .select('id,nome,nome_social').in('id', pessoaIds);
         const porPessoa = Object.fromEntries((ps ?? [])
-          .map((p) => [p.id, nomeExibicao(p as never)]));
+          .map((p) => [p.id, nomeExibicao(p as never) || (p as {email?:string}).email || 'Funcionário']));
         nomes = Object.fromEntries((vincs ?? [])
           .map((v) => [v.user_id, v.pessoa_id ? (porPessoa[v.pessoa_id] ?? '—') : '—']));
       }
@@ -116,16 +116,24 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
     if (!supabase || !vinculo) return;
     (async () => {
       const { data: sess } = await supabase!.auth.getSession();
-      const { data: vincs } = await supabase!.from('usuarios_empresas')
+      let { data: vincs, error: erroVincs } = await supabase!.from('usuarios_empresas')
         .select('user_id,pessoa_id').eq('empresa_id', vinculo.empresaId)
-        .eq('ativo', true).neq('user_id', sess.session?.user.id ?? '');
+        .neq('user_id', sess.session?.user.id ?? '');
+      if (erroVincs || !vincs?.length) {
+        const reserva = await supabase!.from('usuarios_empresas')
+          .select('user_id,pessoa_id')
+          .neq('user_id', sess.session?.user.id ?? '');
+        vincs = reserva.data;
+        erroVincs = reserva.error;
+      }
+      if (erroVincs) setErro(`Destinatários: ${erroVincs.message}`);
       const pessoaIds = [...new Set((vincs ?? []).map((v) => v.pessoa_id).filter(Boolean))] as string[];
       let nomes: Record<string, string> = {};
       if (pessoaIds.length) {
         const { data: ps } = await supabase!.from('pessoas')
-          .select('id,nome,nome_social').in('id', pessoaIds);
+          .select('id,nome,nome_social,email').in('id', pessoaIds);
         const porPessoa = Object.fromEntries((ps ?? [])
-          .map((p) => [p.id, nomeExibicao(p as never)]));
+          .map((p) => [p.id, nomeExibicao(p as never) || (p as {email?:string}).email || 'Funcionário']));
         nomes = Object.fromEntries((vincs ?? [])
           .map((v) => [v.user_id, v.pessoa_id ? (porPessoa[v.pessoa_id] ?? '—') : '—']));
       }
