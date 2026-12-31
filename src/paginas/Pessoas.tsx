@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
+import { mascaraTelefone, mascaraTelefoneDigitando } from '../lib/formato';
 
 interface Pessoa {
   id: string; nome: string; nome_social: string | null; tipos: string[];
@@ -141,7 +142,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                   <td>{p.documento_mascara ?? '—'}</td>
                   <td>{(p.tipos ?? []).map((t) => <span key={t} className="selo-tipo">{ROTULO[t] ?? t}</span>)}</td>
                   <td>{p.setor_id ? (setores[p.setor_id] ?? '—') : 'Sem setor'}</td>
-                  <td>{p.email ?? p.celular ?? p.telefone ?? '—'}</td>
+                  <td>{p.email ?? mascaraTelefone(p.celular ?? p.telefone)}</td>
                   <td><span className="selo-status">{p.ativo ? 'Ativo' : 'Inativo'}</span></td>
                   <td className="acoes">
                     <button title="Editar" onClick={(e) => { e.stopPropagation(); abrirEdicao(p); }}>✎</button>
@@ -169,8 +170,8 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
               <label>Documento<input readOnly value={sel.documento_mascara ?? ''} /></label>
               <label>Tipos<input readOnly value={(sel.tipos ?? []).map((t) => ROTULO[t] ?? t).join(', ')} /></label>
               <label>Setor<input readOnly value={sel.setor_id ? (setores[sel.setor_id] ?? '') : 'Sem setor'} /></label>
-              <label>Celular<input readOnly value={sel.celular ?? ''} /></label>
-              <label>Telefone<input readOnly value={sel.telefone ?? ''} /></label>
+              <label>Celular<input readOnly value={mascaraTelefone(sel.celular)} /></label>
+              <label>Telefone<input readOnly value={mascaraTelefone(sel.telefone)} /></label>
               <label>E-mail<input readOnly value={sel.email ?? ''} /></label>
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
@@ -214,7 +215,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                     <span className="ajuda">O documento é sempre mascarado em listagens (ex.: 999.xxx.xxx-99).</span></label>
                   <label>Telefone
                     <input value={form.telefone || form.celular}
-                      onChange={(e) => setForm({ ...form, telefone: e.target.value, celular: e.target.value })} /></label>
+                      onChange={(e) => { const m = mascaraTelefoneDigitando(e.target.value); setForm({ ...form, telefone: m, celular: m }); }} /></label>
                 </div>
                 <label>E-mail
                   <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
+import { mascaraTelefone, mascaraTelefoneDigitando } from '../lib/formato';
 
 interface Unidade {
   id: string; nome: string; codigo: string | null; cnpj: string | null;
@@ -98,7 +99,7 @@ export default function Unidades({ vinculo }: { vinculo: Vinculo | null }) {
                 <span className="ajuda">O documento é sempre mascarado em listagens.</span></label>
             </div>
             <label>Telefone<input value={form.telefone}
-              onChange={(e) => setForm({ ...form, telefone: e.target.value })} /></label>
+              onChange={(e) => setForm({ ...form, telefone: mascaraTelefoneDigitando(e.target.value) })} /></label>
             <label>E-mail<input value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
             <label>Responsável<input value={form.responsavel}
@@ -154,7 +155,7 @@ export default function Unidades({ vinculo }: { vinculo: Vinculo | null }) {
                   <td>{mascaraCnpj(u.cnpj)}</td>
                   <td><span className="selo-tipo">{u.matriz ? 'Matriz' : 'Filial'}</span></td>
                   <td>{u.endereco?.cidade ? `${u.endereco.cidade}${u.endereco.uf ? `/${u.endereco.uf}` : ''}` : '—'}</td>
-                  <td>{u.email ?? u.telefone ?? '—'}</td>
+                  <td>{u.email ?? mascaraTelefone(u.telefone)}</td>
                   <td><span className="selo-status">{u.ativo ? 'Ativo' : 'Inativo'}</span></td>
                   <td className="acoes">
                     <button title="Editar" onClick={(e) => { e.stopPropagation(); abrirEdicao(u); }}>✎</button>
@@ -177,7 +178,7 @@ export default function Unidades({ vinculo }: { vinculo: Vinculo | null }) {
               <label>Código<input readOnly value={sel.codigo ?? ''} /></label>
               <label>CNPJ<input readOnly value={mascaraCnpj(sel.cnpj)} /></label>
               <label>Tipo<input readOnly value={sel.matriz ? 'Matriz' : 'Filial'} /></label>
-              <label>Telefone<input readOnly value={sel.telefone ?? ''} /></label>
+              <label>Telefone<input readOnly value={mascaraTelefone(sel.telefone)} /></label>
               <label>E-mail<input readOnly value={sel.email ?? ''} /></label>
               <label>Endereço<input readOnly value={[sel.endereco?.logradouro, sel.endereco?.numero,
                 sel.endereco?.bairro, sel.endereco?.cidade, sel.endereco?.uf].filter(Boolean).join(', ')} /></label>
