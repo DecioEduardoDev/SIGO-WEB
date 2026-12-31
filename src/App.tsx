@@ -397,7 +397,12 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
         const recebidoGeral = (promessasPeriodo ?? [])
           .filter((p) => p.status === 'pago')
           .reduce((s, p) => s + Number(p.valor), 0);
+        const abertas = (promessasPeriodo ?? [])
+          .filter((p) => p.status === 'aberto');
         setD((antes) => ({ ...(antes ?? {}),
+          promessas_abertas_qtd: abertas.length,
+          promessas_abertas_valor: abertas
+            .reduce((s, p) => s + Number(p.valor), 0),
           meta_geral: metaGeral, recebido_geral: recebidoGeral,
           telemarketing_contatos: contatos ?? 0,
           conversao_percentual: contatos
