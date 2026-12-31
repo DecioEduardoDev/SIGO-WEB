@@ -218,6 +218,13 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
         setor_id: loteSel?.setor_id ?? null,
       }).select('id,setor_id').single();
       if (error || !promessa) { setErro(`Promessa não gravada: ${error?.message}`); return; }
+      // Promessa entra no Contas a receber
+      await supabase.from('contas_receber').insert({
+        empresa_id: vinculo.empresaId, pessoa_id: ligacao.pessoa_id,
+        doacao_id: promessa.id, descricao: 'PROMESSA DE DOAÇÃO',
+        categoria: 'DOAÇÃO', valor, vencimento: resultado.vencimento || null,
+        forma: resultado.forma, status: 'aberto',
+      });
       // Atribuição automática por setor: coleta cai para o
       // coletor responsável pelo setor do doador/lote.
       let setorId = promessa.setor_id;

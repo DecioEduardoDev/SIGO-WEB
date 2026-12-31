@@ -23,6 +23,30 @@ export default function Financeiro({ vinculo }: { vinculo: Vinculo | null }) {
       .eq('empresa_id', vinculo.empresaId)
       .order('vencimento').limit(300);
     if (error) { setErro(error.message); return; }
+    if (aba === 'receber') {
+      // Promessas de doação entram no contas a receber
+      const { data: promessas } = await supabase.from('doacoes')
+        .select('id,doador_pessoa_id,valor,vencimento,forma,status')
+        .eq('empresa_id', vinculo.empresaId)
+        .in('status', ['aberto', 'pago', 'vencido']).limit(1000);
+      const { data: contas } = await supabase.from('contas_receber')
+        .select('doacao_id').eq('empresa_id', vinculo.empresaId)
+        .not('doacao_id', 'is', null).limit(10000);
+      const jaTem = new Set((contas ?? []).map((x) => x.doacao_id));
+      const faltando = (promessas ?? []).filter((p) => !jaTem.has(p.id));
+      if (faltando.length) {
+        await supabase.from('contas_receber').insert(faltando.map((p) => ({
+          empresa_id: vinculo.empresaId, pessoa_id: p.doador_pessoa_id,
+          doacao_id: p.id, descricao: 'PROMESSA DE DOAÇÃO',
+          categoria: 'DOAÇÃO', valor: p.valor, vencimento: p.vencimento,
+          forma: p.forma, status: p.status === 'pago' ? 'pago' : 'aberto',
+        })));
+        const { data: atualizado } = await supabase.from(tabela)
+          .select('id,descricao,categoria,valor,vencimento,status,forma')
+          .eq('empresa_id', vinculo.empresaId).order('vencimento').limit(300);
+        setLista(atualizado ?? []); return;
+      }
+    }
     setLista(data ?? []);
   }
   useEffect(() => { carregar(); }, [aba, vinculo]);

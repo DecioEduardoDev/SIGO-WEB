@@ -91,8 +91,17 @@ export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
         .update({ status: 'pago', pago_em: new Date().toISOString(), valor })
         .eq('id', resultado.doacao_id).in('status', ['aberto', 'parcial', 'vencido']);
       if (erroBaixa) { setErro(`Coleta gravada, baixa falhou: ${erroBaixa.message}`); return; }
+      await supabase.from('contas_receber').update({
+        status: 'pago', valor_recebido: valor,
+        recebido_em: new Date().toISOString(),
+      }).eq('doacao_id', resultado.doacao_id);
       setMsg('Coleta registrada e doação recebida.');
     } else {
+      // Status do coletor refletido no contas a receber
+      await supabase.from('contas_receber').update({
+        status: form.status === 'cancelado' ? 'cancelado' : 'aberto',
+        observacao: `Coleta: ${form.status.replace('_', ' ')}`,
+      }).eq('doacao_id', resultado.doacao_id);
       setMsg('Resultado da coleta registrado.');
     }
     setResultado(null); carregar();
