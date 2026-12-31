@@ -14,7 +14,8 @@ const STATUS = ['reatribuir', 'pendente', 'em_rota', 'coletado', 'nao_encontrado
   'recusado', 'reagendado', 'cancelado'];
 
 export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
-  const [status, setStatus] = useState('reatribuir');
+  const podeAtribuir = ['admin', 'supervisor_coleta'].includes(vinculo?.perfil ?? '');
+  const [status, setStatus] = useState('pendente');
   const [busca, setBusca] = useState('');
   const [lista, setLista] = useState<Coleta[]>([]);
   const [coletores, setColetores] = useState<{ user_id: string; nome: string }[]>([]);
@@ -25,12 +26,16 @@ export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
   async function carregar() {
     if (!supabase || !vinculo) return;
     const [{ data, error }, { data: cols }] = await Promise.all([
-      (() => {
+      (async () => {
         let q = supabase.from('coletas')
           .select('id,doacao_id,doador_pessoa_id,coletor_user_id,valor,forma,status,agendada_para')
           .eq('empresa_id', vinculo.empresaId);
         // Não efetivadas até 23:59 do dia: pendentes/em rota de
         // dias anteriores ficam para o supervisor reatribuir.
+        if (vinculo.perfil === 'coletor') {
+          const { data: sess } = await supabase.auth.getSession();
+          q = q.eq('coletor_user_id', sess.session?.user.id ?? '');
+        }
         q = status === 'reatribuir'
           ? q.in('status', ['pendente', 'em_rota'])
               .lt('agendada_para', new Date().toISOString().slice(0, 10))
@@ -60,6 +65,9 @@ export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
       doadorNome: nomePessoa[c.doador_pessoa_id] ?? '—',
       coletorNome: c.coletor_user_id ? (nomeColetor[c.coletor_user_id] ?? '—') : 'Sem coletor' })));
   }
+  useEffect(() => {
+    if (podeAtribuir) setStatus('reatribuir');
+  }, [podeAtribuir]);
   useEffect(() => { carregar(); }, [status, vinculo]);
 
   const visiveis = lista.filter((c) =>
@@ -144,7 +152,7 @@ export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
       <p className="subtitulo">Coletas das promessas — atribua o coletor e registre o resultado.
         Coletas não efetivadas até 23:59 ficam em <b>Reatribuir</b> para o supervisor no dia seguinte.</p>
       <div className="abas">
-        {STATUS.map((s) => (
+        {STATUS.filter((s) => s !== 'reatribuir' || podeAtribuir).map((s) => (
           <button key={s} className={status === s ? 'aba ativa' : 'aba'}
             onClick={() => setStatus(s)}>{s === 'reatribuir' ? '⚠ Reatribuir (dia anterior)' : s.replace('_', ' ')}</button>
         ))}
