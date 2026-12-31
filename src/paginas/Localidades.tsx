@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
 
 type Aba = 'setores' | 'bairros' | 'cidades' | 'estados' | 'logradouros';
-interface Linha { id: string; nome: string; extra: string; ativo: boolean }
+interface Linha { id: string; nome: string; extra: string; ativo: boolean; bruto: Record<string, unknown> }
 
 const ABAS: [Aba, string][] = [
   ['setores', 'Setores'], ['bairros', 'Bairros'], ['cidades', 'Cidades'],
@@ -16,7 +16,8 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
   const [lista, setLista] = useState<Linha[]>([]);
   const [novo, setNovo] = useState('');
   const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
-  const [editando, setEditando] = useState<{ id: string; nome: string } | null>(null);
+  const [editando, setEditando] = useState<{ id: string; nome: string;
+    detalhe: string } | null>(null);
 
   async function carregar() {
     if (!supabase || !vinculo) return;
@@ -40,7 +41,7 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
         : aba === 'estados' ? `${r.uf ?? ''} · IBGE ${r.codigo_ibge ?? '—'}`
         : aba === 'cidades' ? `IBGE ${r.codigo_ibge ?? '—'}`
         : aba === 'logradouros' ? `CEP ${r.cep ?? '—'}` : '—',
-      ativo: r.ativo !== false,
+      ativo: r.ativo !== false, bruto: r,
     })));
   }
   useEffect(() => { carregar(); }, [aba, vinculo]);
@@ -62,9 +63,25 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
   async function salvarEdicao() {
     if (!supabase || !editando || !editando.nome.trim()) return;
     const nome = editando.nome.trim().toUpperCase();
-    const { error } = await supabase.from(aba).update({ nome }).eq('id', editando.id);
+    const corpo: Record<string, unknown> = { nome };
+    const d = editando.detalhe.trim();
+    if (aba === 'bairros') {
+      const [cidade, uf] = d.split('/').map((x) => x.trim().toUpperCase());
+      corpo.cidade = cidade || null; corpo.uf = uf || null;
+    } else if (aba === 'estados') {
+      const [uf, ibge] = d.split('·').map((x) => x.replace('IBGE', '').trim());
+      corpo.uf = (uf || '').toUpperCase() || null;
+      corpo.codigo_ibge = ibge && ibge !== '—' ? ibge : null;
+    } else if (aba === 'cidades') {
+      const ibge = d.replace('IBGE', '').trim();
+      corpo.codigo_ibge = ibge && ibge !== '—' ? ibge : null;
+    } else if (aba === 'logradouros') {
+      const cep = d.replace('CEP', '').trim();
+      corpo.cep = cep && cep !== '—' ? cep : null;
+    }
+    const { error } = await supabase.from(aba).update(corpo).eq('id', editando.id);
     if (error) { setErro(`Não foi possível salvar: ${error.message}`); return; }
-    setLista((x) => x.map((i) => i.id === editando.id ? { ...i, nome } : i));
+    setLista((x) => x.map((i) => i.id === editando.id ? { ...i, nome, extra: editando.detalhe } : i));
     setEditando(null); setMsg('Salvo.');
   }
 
@@ -108,7 +125,13 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
                         onChange={(e) => setEditando({ ...editando, nome: e.target.value })}
                         onKeyDown={(e) => { if (e.key === 'Enter') salvarEdicao();
                           if (e.key === 'Escape') setEditando(null); }} />
-                    : <b>{l.nome}</b>}</td><td>{l.extra}</td>
+                    : <b>{l.nome}</b>}</td>
+                  <td>{editando?.id === l.id && aba !== 'setores'
+                    ? <input value={editando.detalhe} style={{ width: '100%' }}
+                        onChange={(e) => setEditando({ ...editando, detalhe: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') salvarEdicao();
+                          if (e.key === 'Escape') setEditando(null); }} />
+                    : l.extra}</td>
                   <td><span className="selo-status">{l.ativo ? 'Ativo' : 'Inativo'}</span></td>
                   <td className="acoes">
                     {editando?.id === l.id ? (
@@ -117,7 +140,7 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
                         <button title="Cancelar" onClick={() => setEditando(null)}>✕</button>
                       </>
                     ) : (
-                      <button title="Editar" onClick={() => setEditando({ id: l.id, nome: l.nome })}>✎</button>
+                      <button title="Editar" onClick={() => setEditando({ id: l.id, nome: l.nome, detalhe: l.extra })}>✎</button>
                     )}
                     <button title={l.ativo ? 'Inativar' : 'Reativar'}
                       className={l.ativo ? 'perigo' : ''} onClick={() => alternar(l)}>
