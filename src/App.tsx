@@ -83,11 +83,16 @@ function Shell() {
       <section className="conteudo">
         <header>
           <button onClick={() => setRecolhido((v) => !v)} title="Recolher/expandir menu (Ctrl+B)">☰</button>
+          <span className="empresa-pill">SIGO WEB — Homologação</span>
           <span className="homolog">HOMOLOGAÇÃO</span>
-          <span className="build">build {__BUILD_STAMP__}</span>
+          <span className="usuario-box">
+            <span className="build">build {__BUILD_STAMP__}</span>
+            <span className="usuario-pill">Administrador ▾</span>
+            <span className="avatar">A</span>
+          </span>
         </header>
         <Routes>
-          <Route path="/" element={<Pagina titulo="Início" texto="Fundação da versão WEB: login, menu por perfil, empresa/unidade e sessão entram nesta fase. Módulos seguem a matriz de paridade." />} />
+          <Route path="/" element={<Pagina titulo="Visão geral" texto="Indicadores consolidados da associação — entradas, saídas, atendimentos e distribuição." />} />
           {MODULOS.filter((m) => m.rota !== '/').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
@@ -99,26 +104,60 @@ function Shell() {
 }
 
 function Pagina({ titulo, texto }: { titulo: string; texto: string }) {
-  const inicio = titulo === 'Início';
+  const inicio = titulo === 'Visão geral';
   const cartoes = [
-    { valor: '—', rotulo: 'Promessas abertas', cor: 'oklch(0.52 0.11 195)' },
-    { valor: '—', rotulo: 'Coletas de hoje', cor: 'oklch(0.62 0.14 155)' },
-    { valor: '—', rotulo: 'Recebidas no mês', cor: 'oklch(0.55 0.15 285)' },
-    { valor: '—', rotulo: 'Pendências', cor: 'oklch(0.68 0.14 25)' },
+    { valor: '—', rotulo: 'Atendidos cadastrados', icone: '♡' },
+    { valor: '—', rotulo: 'Volume de atendimentos', icone: '♡' },
+    { valor: '—', rotulo: 'Entradas', icone: '↗' },
+    { valor: '—', rotulo: 'Saídas', icone: '↘' },
+    { valor: '—', rotulo: 'Medicamentos distribuídos', icone: '♡' },
+    { valor: '—', rotulo: 'Bens distribuídos', icone: '▣' },
+    { valor: '—', rotulo: 'Comissões pagas', icone: '%' },
+    { valor: '—', rotulo: 'Conversão telemarketing', icone: '%' },
   ];
   return (
     <main className="pagina">
-      <h2>{titulo}</h2>
-      <p className="subtitulo">{texto}</p>
-      {inicio && (
-        <div className="cartoes">
-          {cartoes.map((c) => (
-            <div key={c.rotulo} className="cartao"><div className="ponto" style={{ background: c.cor }} />
-              <div className="valor">{c.valor}</div>
-              <div className="rotulo">{c.rotulo}</div>
-            </div>
-          ))}
+      <div className="visao-topo">
+        <div>
+          <h2>{titulo}</h2>
+          <p className="subtitulo">{texto}</p>
         </div>
+        {inicio && (
+          <div className="filtros">
+            <span className="periodo">
+              <button>Dia</button><button>Semana</button>
+              <button className="ativo">Mês</button><button>Ano</button>
+            </span>
+            <button className="select-falso">Todos os setores ▾</button>
+            <button className="btn-exportar">⇩ Exportar</button>
+          </div>
+        )}
+      </div>
+      {inicio && (
+        <>
+          <div className="cartoes">
+            {cartoes.map((c) => (
+              <div key={c.rotulo} className="cartao">
+                <div className="cab">
+                  <div className="rotulo">{c.rotulo}</div>
+                  <div className="icone">{c.icone}</div>
+                </div>
+                <div className="valor">{c.valor}</div>
+                <div className="delta">aguardando empresa de teste</div>
+              </div>
+            ))}
+          </div>
+          <div className="graficos">
+            <div className="painel">
+              <div className="grafico-titulo">Entradas × saídas</div>
+              <div className="vazio">O gráfico liga com os dados da empresa de teste, na Fase 1.</div>
+            </div>
+            <div className="painel">
+              <div className="grafico-titulo">Ranking de setores</div>
+              <div className="vazio">Sem dados de homologação ainda.</div>
+            </div>
+          </div>
+        </>
       )}
       {!inicio && (
         <>
@@ -137,8 +176,8 @@ function Pagina({ titulo, texto }: { titulo: string; texto: string }) {
       )}
       <div className="painel">
         {inicio
-          ? 'Bem-vindo ao SIGO WEB (homologação). Os contadores ligam quando a empresa de teste for criada e o login por perfil entrar, na Fase 1.'
-          : 'Tela em construção na fase indicada no menu. O layout segue o padrão do CaringCompass original: menu branco, teal, cartões suaves e abas em pílula.'}
+          ? 'Homologação: os indicadores ligam quando a empresa de teste for criada e o login por perfil entrar, na Fase 1. Nenhum dado real é exibido aqui.'
+          : 'Tela em construção na fase indicada no menu. O layout segue o padrão do CaringCompass original: tema escuro teal, cartões e abas em pílula.'}
       </div>
     </main>
   );

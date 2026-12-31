@@ -12,8 +12,8 @@ const TODOS: Perfil[] = ['admin','gestor_administrativo','operador_telemarketing
 const GESTAO: Perfil[] = ['admin','gestor_administrativo','suporte_tecnologico'];
 
 export const MODULOS: Modulo[] = [
-  { rota: '/', nome: 'Início', grupo: 'Principal', perfis: TODOS, fase: 1 },
-  { rota: '/dashboard', nome: 'Dashboard BI', grupo: 'Principal', perfis: [...GESTAO,'financeiro','auditor'], fase: 7 },
+  { rota: '/', nome: 'Dashboard', grupo: 'Geral', perfis: TODOS, fase: 1 },
+  { rota: '/dashboard', nome: 'Relatórios', grupo: 'Geral', perfis: [...GESTAO,'financeiro','auditor'], fase: 7 },
   { rota: '/pessoas', nome: 'Pessoas', grupo: 'Cadastros', perfis: [...GESTAO,'operador_telemarketing','supervisor_telemarketing','supervisor_coleta'], fase: 2 },
   { rota: '/unidades', nome: 'Unidades', grupo: 'Cadastros', perfis: GESTAO, fase: 2 },
   { rota: '/usuarios', nome: 'Usuários', grupo: 'Cadastros', perfis: ['admin','suporte_tecnologico'], fase: 2 },
