@@ -26,6 +26,7 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
     vencimento: '', forma: 'dinheiro', setor_id: '' });
   const [doadores, setDoadores] = useState<{ id: string; nome: string }[]>([]);
   const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
+  const [coletores, setColetores] = useState<{ user_id: string; nome: string }[]>([]);
 
   async function carregar() {
     if (!supabase || !vinculo) return;
@@ -76,6 +77,18 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
       nomeUsuario = Object.fromEntries((vincs ?? [])
         .map((v) => [v.user_id, v.pessoa_id ? (nomePessoa[v.pessoa_id] ?? '—') : '—']));
     }
+    const { data: cols } = await supabase.from('usuarios_empresas')
+      .select('user_id,pessoa_id').eq('empresa_id', vinculo.empresaId)
+      .eq('ativo', true).in('perfil', ['coletor', 'supervisor_coleta']);
+    const colPessoaIds = [...new Set((cols ?? []).map((c) => c.pessoa_id).filter(Boolean))] as string[];
+    let colNomes: Record<string, string> = {};
+    if (colPessoaIds.length) {
+      const { data: ps } = await supabase.from('pessoas')
+        .select('id,nome,nome_social').in('id', colPessoaIds);
+      colNomes = Object.fromEntries((ps ?? []).map((p) => [p.id, nomeExibicao(p as never)]));
+    }
+    setColetores((cols ?? []).map((c) => ({ user_id: c.user_id,
+      nome: c.pessoa_id ? (colNomes[c.pessoa_id] ?? '—') : '—' })));
     setLista((data ?? []).map((d) => ({ ...d,
       doadorNome: nomes[d.doador_pessoa_id] ?? '—',
       setorNome: d.setor_id ? (setorNome[d.setor_id] ?? '—') : '—',
@@ -121,6 +134,26 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
       setMsg('Promessa salva.');
     }
     setNova(false); setEditando(null); carregar();
+  }
+
+  async function atribuirColetor(p: Promessa, coletorId: string) {
+    if (!supabase || !vinculo || !coletorId) return;
+    // Coleta vinculada à promessa: atualiza se existe, cria se não
+    const { data: existente } = await supabase.from('coletas')
+      .select('id').eq('doacao_id', p.id)
+      .in('status', ['pendente', 'em_rota']).maybeSingle();
+    const { error } = existente
+      ? await supabase.from('coletas')
+          .update({ coletor_user_id: coletorId }).eq('id', existente.id)
+      : await supabase.from('coletas').insert({
+          empresa_id: vinculo.empresaId, doacao_id: p.id,
+          doador_pessoa_id: p.doador_pessoa_id, coletor_user_id: coletorId,
+          setor_id: p.setor_id, valor: p.valor, forma: p.forma,
+          status: 'pendente', agendada_para: p.vencimento,
+        });
+    if (error) { setErro(`Não foi possível atribuir coletor: ${error.message}`); return; }
+    setMsg(`Coletor atribuído à promessa de ${p.doadorNome}.`);
+    carregar();
   }
 
   async function cancelar(p: Promessa) {
@@ -212,7 +245,16 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
                   <td>{brl(Number(p.valor))}</td>
                   <td>{p.vencimento ? new Date(`${p.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
                   <td><span className="selo-tipo">{(p.forma ?? '—').replace('_', ' ')}</span></td>
-                  <td>{p.setorNome}</td><td>{p.operadorNome}</td><td>{p.coletorNome}</td>
+                  <td>{p.setorNome}</td><td>{p.operadorNome}</td>
+                  <td>{p.coletorNome !== '—' ? p.coletorNome : (
+                    <select defaultValue=""
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => atribuirColetor(p, e.target.value)}>
+                      <option value="">Atribuir coletor…</option>
+                      {coletores.map((c) =>
+                        <option key={c.user_id} value={c.user_id}>{c.nome}</option>)}
+                    </select>
+                  )}</td>
                   <td><span className="selo-status">{p.status}</span></td>
                   <td className="acoes">
                     <button title="Editar" onClick={(e) => { e.stopPropagation(); abrir(p); }}>✎</button>
