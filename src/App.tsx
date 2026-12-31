@@ -20,6 +20,8 @@ function Login() {
     return '';
   });
   const [carregando, setCarregando] = useState(false);
+  const [recuperando, setRecuperando] = useState(false);
+  const [aviso, setAviso] = useState('');
 
   async function entrar(e: React.FormEvent) {
     e.preventDefault();
@@ -40,17 +42,37 @@ function Login() {
     navigate('/');
   }
 
+  async function esqueciSenha(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(''); setAviso('');
+    if (!supabase) { setErro('Ambiente ainda não configurado.'); return; }
+    setCarregando(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/trocar-senha`,
+    });
+    setCarregando(false);
+    if (error) { setErro(`Não foi possível enviar: ${error.message}`); return; }
+    setAviso('Se este e-mail tiver login no SIGO, você receberá um link para redefinir a senha. Confira a caixa de entrada e o spam.');
+  }
+
   return (
     <main className="login-wrap">
-      <form className="login-card" onSubmit={entrar}>
+      <form className="login-card" onSubmit={recuperando ? esqueciSenha : entrar}>
         <img src="/sigo-logo.svg" alt="SIGO" className="login-logo" />
         <h1>SIGO</h1>
         <p className="sub">Sistema Integrado de Gestão de ONGs</p>
         {!supabaseConfigured && <p className="aviso">Homologação: aguardando configuração do Supabase.</p>}
         <label>E-mail<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></label>
-        <label>Senha<input type="password" required value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" /></label>
+        {!recuperando && (
+          <label>Senha<input type="password" required value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" /></label>
+        )}
         {erro && <p className="erro">{erro}</p>}
-        <button className="btn-entrar" disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar'}</button>
+        {aviso && <p className="delta">{aviso}</p>}
+        <button className="btn-entrar" disabled={carregando}>
+          {carregando ? 'Aguarde…' : recuperando ? 'Enviar link de redefinição' : 'Entrar'}</button>
+        <button type="button" className="link-senha"
+          onClick={() => { setRecuperando(!recuperando); setErro(''); setAviso(''); }}>
+          {recuperando ? '← Voltar ao login' : 'Esqueci minha senha'}</button>
         <footer>{COPYRIGHT}<br /><span className="build">build {__BUILD_STAMP__}</span></footer>
       </form>
     </main>

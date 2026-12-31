@@ -295,7 +295,16 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         if (acessoForm.senha !== acessoForm.confirmar) {
           setErro('A confirmação não confere com a nova senha.'); return;
         }
-        setErro('Redefinir senha de usuário existente ainda precisa da atualização da Edge Function criar-usuario (backend). Perfil/ativo foram mantidos sem alteração de senha.');
+        const { data: red, error: erroRed } = await supabase.functions.invoke('criar-usuario', {
+          body: { acao: 'redefinir_senha', email: acesso.email,
+            empresa_id: vinculo.empresaId, senha_inicial: acessoForm.senha },
+        });
+        if (erroRed || !red?.ok) {
+          setErro(`Não foi possível redefinir: ${red?.erro ?? erroRed?.message ?? 'a função ainda não foi republicada no Supabase'}`);
+          return;
+        }
+        setAcessoForm((a) => ({ ...a, senha: '', confirmar: '' }));
+        setMsg('Senha redefinida. No próximo acesso o usuário troca a senha.');
         return;
       }
       const { error } = await supabase.from('usuarios_empresas')
