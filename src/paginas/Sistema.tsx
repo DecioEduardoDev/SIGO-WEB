@@ -329,24 +329,132 @@ export function Logs({ vinculo }: { vinculo: Vinculo | null }) {
   );
 }
 
-// ---------- Configurações ----------
+// ---------- Configurações / Integrações (só dono) ----------
+interface Integracao { id?: string; chave: string; nome: string;
+  categoria: string; provedor: string | null; ativo: boolean;
+  ambiente: string | null; segredo_ref: string | null;
+  ultimo_teste_ok: boolean | null }
+const CATALOGO: Integracao[] = [
+  { chave: 'asaas', nome: 'Asaas (Pix/Boleto)', categoria: 'Pagamentos', provedor: 'Asaas', ativo: true, ambiente: 'producao', segredo_ref: 'ASAAS_API_KEY', ultimo_teste_ok: null },
+  { chave: 'email', nome: 'E-mail transacional', categoria: 'Comunicação', provedor: '', ativo: false, ambiente: 'producao', segredo_ref: 'EMAIL_API_KEY', ultimo_teste_ok: null },
+  { chave: 'whatsapp', nome: 'WhatsApp (Meta)', categoria: 'Comunicação', provedor: 'Meta', ativo: false, ambiente: 'producao', segredo_ref: 'WHATSAPP_TOKEN', ultimo_teste_ok: null },
+  { chave: 'portal_doador', nome: 'Portal do Doador', categoria: 'Portal', provedor: 'Cloudflare', ativo: true, ambiente: 'producao', segredo_ref: null, ultimo_teste_ok: null },
+  { chave: 'viacep', nome: 'ViaCEP / IBGE', categoria: 'Públicas', provedor: 'ViaCEP', ativo: true, ambiente: 'producao', segredo_ref: null, ultimo_teste_ok: null },
+  { chave: 'openai', nome: 'OpenAI', categoria: 'IA', provedor: 'OpenAI', ativo: false, ambiente: 'producao', segredo_ref: 'OPENAI_API_KEY', ultimo_teste_ok: null },
+  { chave: 'supabase', nome: 'Supabase (base)', categoria: 'Infraestrutura', provedor: 'Supabase', ativo: true, ambiente: 'producao', segredo_ref: null, ultimo_teste_ok: null },
+];
 export function Configuracoes({ vinculo }: { vinculo: Vinculo | null }) {
+  const [dono, setDono] = useState<boolean | null>(null);
+  const [lista, setLista] = useState<Integracao[]>(CATALOGO);
+  const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    if (!supabase || !vinculo) return;
+    (async () => {
+      const { data: sess } = await supabase.auth.getSession();
+      const { data: donoRow } = await supabase.from('sistema_donos')
+        .select('user_id').eq('user_id', sess.session?.user.id ?? '')
+        .maybeSingle();
+      setDono(Boolean(donoRow));
+      const { data } = await supabase.from('integracoes')
+        .select('id,chave,nome,categoria,provedor,ativo,ambiente,segredo_ref,ultimo_teste_ok')
+        .eq('empresa_id', vinculo.empresaId).limit(200);
+      if (data?.length) {
+        setLista(CATALOGO.map((c) => {
+          const salva = data.find((d) => d.chave === c.chave);
+          return salva ? { ...c, ...salva } : c;
+        }));
+      }
+    })();
+  }, [vinculo]);
+
+  async function salvar(i: Integracao) {
+    if (!supabase || !vinculo || !dono) return;
+    const corpo = { empresa_id: vinculo.empresaId, chave: i.chave,
+      nome: i.nome, categoria: i.categoria, provedor: i.provedor || null,
+      ativo: i.ativo, ambiente: i.ambiente, segredo_ref: i.segredo_ref };
+    const { error } = i.id
+      ? await supabase.from('integracoes').update(corpo).eq('id', i.id)
+      : await supabase.from('integracoes').insert(corpo);
+    if (error) { setErro(`Não salvo: ${error.message}`); return; }
+    setMsg(`Integração ${i.nome} salva.`);
+  }
+
+  async function testar(i: Integracao) {
+    if (!supabase) return;
+    const { data, error } = await supabase.functions
+      .invoke('integracoes', { body: { acao: 'testar', chave: i.chave } });
+    if (error) { setErro(`Teste ${i.nome}: ${error.message}`); return; }
+    setMsg(`Teste ${i.nome}: ${JSON.stringify(data)}`);
+  }
+
+  if (dono === false) return (
+    <main className="pagina">
+      <h2>Configurações</h2>
+      <div className="painel">
+        <p>Configuração de integrações é exclusiva do <b>dono do sistema</b>.</p>
+        <p className="subtitulo">Empresa: {vinculo?.empresaNome} · Unidade: {vinculo?.unidadeNome} · Perfil: {vinculo?.perfil}</p>
+      </div>
+    </main>
+  );
+
   return (
     <main className="pagina">
       <h2>Configurações</h2>
-      <div className="painel" style={{ maxWidth: 760 }}>
+      <p className="subtitulo">Base de dados conectada e integrações — somente o dono do sistema.
+        Segredos ficam só no servidor (Supabase Edge Functions Secrets); aqui vai só o nome da variável.</p>
+      <div className="painel">
+        <div className="grafico-titulo">Base de dados em uso</div>
         <div className="campos">
           <label>Empresa<input readOnly value={vinculo?.empresaNome ?? ''} /></label>
           <label>Unidade<input readOnly value={vinculo?.unidadeNome ?? ''} /></label>
-          <label>Seu perfil<input readOnly value={vinculo?.perfil ?? ''} /></label>
-          <label>Ambiente<input readOnly value="Homologação (dados reais)" /></label>
+          <label>Projeto Supabase<input readOnly value="lfzphibnwnvirjyexbkl" /></label>
+          <label>Endereço<input readOnly value="https://lfzphibnwnvirjyexbkl.supabase.co" /></label>
         </div>
-        <p className="subtitulo" style={{ marginTop: 14 }}>
-          Integrações (Asaas/Pix, e-mail) usam segredos somente no servidor
-          (Supabase Edge Functions). WhatsApp permanece desconectado por
-          decisão do dono do sistema.</p>
-        <p className="subtitulo">© UberSys · ubersys.com.br</p>
       </div>
+      {erro && <p className="erro">{erro}</p>}
+      {msg && <p className="delta">{msg}</p>}
+      {lista.map((i, idx) => (
+        <div className="painel" key={i.chave} style={{ marginTop: 14 }}>
+          <div className="visao-topo">
+            <div><b>{i.nome}</b> <span className="selo-tipo">{i.categoria}</span>
+              {i.ultimo_teste_ok !== null &&
+                <span className="selo-status">{i.ultimo_teste_ok ? 'teste ok' : 'teste falhou'}</span>}</div>
+            <label className="interruptor">
+              <input type="checkbox" checked={i.ativo} onChange={(e) => {
+                const nova = [...lista]; nova[idx] = { ...i, ativo: e.target.checked };
+                setLista(nova);
+              }} /> Ativa</label>
+          </div>
+          <div className="campos" style={{ gridTemplateColumns: '1fr 1fr 1fr auto auto' }}>
+            <label>Provedor<input value={i.provedor ?? ''} onChange={(e) => {
+              const nova = [...lista]; nova[idx] = { ...i, provedor: e.target.value };
+              setLista(nova);
+            }} /></label>
+            <label>Ambiente<select value={i.ambiente ?? 'producao'} onChange={(e) => {
+              const nova = [...lista]; nova[idx] = { ...i, ambiente: e.target.value };
+              setLista(nova);
+            }}>
+              <option value="producao">Produção</option>
+              <option value="homologacao">Homologação</option>
+            </select></label>
+            <label>Segredo no servidor (nome da variável)
+              <input value={i.segredo_ref ?? ''} placeholder="Sem segredo"
+                onChange={(e) => {
+                  const nova = [...lista];
+                  nova[idx] = { ...i, segredo_ref: e.target.value.toUpperCase() || null };
+                  setLista(nova);
+                }} /></label>
+            <button className="btn-exportar" style={{ alignSelf: 'end' }}
+              onClick={() => testar(i)}>Testar conexão</button>
+            <button className="btn-salvar" style={{ alignSelf: 'end' }}
+              onClick={() => salvar(i)}>▣ Salvar</button>
+          </div>
+          {i.chave === 'whatsapp' &&
+            <p className="subtitulo">WhatsApp permanece desconectado por decisão do dono; ativar aqui não conecta sem o token no servidor.</p>}
+        </div>
+      ))}
+      <p className="subtitulo" style={{ marginTop: 14 }}>© UberSys · ubersys.com.br</p>
     </main>
   );
 }
