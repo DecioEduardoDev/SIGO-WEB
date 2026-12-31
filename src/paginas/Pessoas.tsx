@@ -159,18 +159,25 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       </div>
       </>)}
       {sel && !editando && (
-        <div className="painel detalhe">
-          <div className="grafico-titulo">{nomeExibicao(sel)} <span className="selo">somente leitura</span></div>
-          <div className="campos">
-            <label>Nome<input readOnly value={sel.nome} /></label>
-            <label>Nome social<input readOnly value={sel.nome_social ?? ''} /></label>
-            <label>Documento<input readOnly value={sel.documento_mascara ?? ''} /></label>
-            <label>Tipos<input readOnly value={(sel.tipos ?? []).map((t) => ROTULO[t] ?? t).join(', ')} /></label>
-            <label>Celular<input readOnly value={sel.celular ?? ''} /></label>
-            <label>Telefone<input readOnly value={sel.telefone ?? ''} /></label>
-            <label>E-mail<input readOnly value={sel.email ?? ''} /></label>
+        <div className="modal-fundo" onClick={() => setSel(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="grafico-titulo">{nomeExibicao(sel)} <span className="selo">somente leitura</span>
+              <button className="modal-fechar" onClick={() => setSel(null)}>✕</button></div>
+            <div className="campos">
+              <label>Nome<input readOnly value={sel.nome} /></label>
+              <label>Nome social<input readOnly value={sel.nome_social ?? ''} /></label>
+              <label>Documento<input readOnly value={sel.documento_mascara ?? ''} /></label>
+              <label>Tipos<input readOnly value={(sel.tipos ?? []).map((t) => ROTULO[t] ?? t).join(', ')} /></label>
+              <label>Setor<input readOnly value={sel.setor_id ? (setores[sel.setor_id] ?? '') : 'Sem setor'} /></label>
+              <label>Celular<input readOnly value={sel.celular ?? ''} /></label>
+              <label>Telefone<input readOnly value={sel.telefone ?? ''} /></label>
+              <label>E-mail<input readOnly value={sel.email ?? ''} /></label>
+            </div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn-salvar" onClick={() => abrirEdicao(sel)}>✎ Editar</button>
+              <button className="btn-exportar" onClick={() => setSel(null)}>Fechar</button>
+            </div>
           </div>
-          <button className="btn-exportar" onClick={() => setSel(null)}>Fechar</button>
         </div>
       )}
       {editando && (
