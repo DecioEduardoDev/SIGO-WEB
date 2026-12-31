@@ -287,6 +287,17 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     if (!supabase || !editando || !vinculo) return;
     if (!acessoForm.perfil) { setErro('Selecione o perfil (RBAC) do usuário.'); return; }
     if (acesso) {
+      if (acessoForm.senha || acessoForm.confirmar) {
+        if (acessoForm.senha.length < 8 || !/[A-Za-zÀ-ÿ]/.test(acessoForm.senha)
+            || !/[0-9]/.test(acessoForm.senha)) {
+          setErro('Nova senha: mínimo 8 caracteres, com letra e número.'); return;
+        }
+        if (acessoForm.senha !== acessoForm.confirmar) {
+          setErro('A confirmação não confere com a nova senha.'); return;
+        }
+        setErro('Redefinir senha de usuário existente ainda precisa da atualização da Edge Function criar-usuario (backend). Perfil/ativo foram mantidos sem alteração de senha.');
+        return;
+      }
       const { error } = await supabase.from('usuarios_empresas')
         .update({ perfil: acessoForm.perfil, ativo: acessoForm.ativo })
         .eq('pessoa_id', editando.id).eq('empresa_id', vinculo.empresaId);
@@ -668,11 +679,11 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                                   <option key={k} value={k}>{v}</option>)}
                               </select></label>
                           </div>
-                          {!acesso && (
+                          {(
                             <>
                               <div style={{ display: 'flex', justifyContent: 'space-between',
                                 alignItems: 'center', marginTop: 14 }}>
-                                <b>Senha inicial</b>
+                                <b>{acesso ? 'Redefinir senha' : 'Senha inicial'}</b>
                                 <span style={{ display: 'flex', gap: 8 }}>
                                   <button className="btn-exportar" onClick={() => {
                                     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
