@@ -352,14 +352,17 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         }
         const { data: red, error: erroRed } = await supabase.functions.invoke('criar-usuario', {
           body: { acao: 'redefinir_senha', email: acesso.email,
-            empresa_id: vinculo.empresaId, senha_inicial: acessoForm.senha },
+            empresa_id: vinculo.empresaId, senha_inicial: acessoForm.senha,
+            exigir_troca: acessoForm.exigirTroca },
         });
         if (erroRed || !red?.ok) {
           setErro(`Não foi possível redefinir: ${red?.erro ?? erroRed?.message ?? 'a função ainda não foi republicada no Supabase'}`);
           return;
         }
         setAcessoForm((a) => ({ ...a, senha: '', confirmar: '' }));
-        setMsg('Senha redefinida. No próximo acesso o usuário troca a senha.');
+        setMsg(acessoForm.exigirTroca
+          ? 'Senha redefinida. No próximo acesso o usuário troca a senha.'
+          : 'Senha redefinida, sem troca obrigatória.');
         return;
       }
       const { error } = await supabase.from('usuarios_empresas')
@@ -379,7 +382,8 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     const { data, error } = await supabase.functions.invoke('criar-usuario', {
       body: { email: acessoForm.login.trim().toLowerCase(),
         nome: nomeExibicao(editando), empresa_id: vinculo.empresaId,
-        senha_inicial: acessoForm.senha },
+        senha_inicial: acessoForm.senha,
+        exigir_troca: acessoForm.exigirTroca },
     });
     if (error || !data?.user_id) {
       setErro(`Não foi possível criar o login: ${error?.message ?? data?.erro ?? 'resposta inesperada'}`);
