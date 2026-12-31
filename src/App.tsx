@@ -5,6 +5,7 @@ import { carregarVinculos, ROTULO_PERFIL, type Vinculo } from './lib/sessao';
 import { supabase, supabaseConfigured } from './lib/supabase';
 import Pessoas from './paginas/Pessoas';
 import Unidades from './paginas/Unidades';
+import Usuarios from './paginas/Usuarios';
 
 const COPYRIGHT = '© UberSys · ubersys.com.br';
 
@@ -156,7 +157,8 @@ function Shell() {
           <Route path="/" element={<VisaoGeral vinculo={vinculo} />} />
           <Route path="/pessoas" element={<Pessoas vinculo={vinculo} />} />
           <Route path="/unidades" element={<Unidades vinculo={vinculo} />} />
-          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades').map((m) => (
+          <Route path="/usuarios" element={<Usuarios vinculo={vinculo} />} />
+          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
         </Routes>
