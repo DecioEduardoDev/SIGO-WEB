@@ -69,14 +69,20 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
     autor: string; criado_em: string; minha: boolean }[]>([]);
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState('');
+  const [destinatario, setDestinatario] = useState('');
+  const [funcionarios, setFuncionarios] = useState<{ user_id: string; nome: string }[]>([]);
 
   async function carregar() {
     if (!supabase || !vinculo) return;
     const { data: sess } = await supabase.auth.getSession();
     const meuId = sess.session?.user.id;
-    const { data, error } = await supabase.from('chat_mensagens')
+    let consulta = supabase.from('chat_mensagens')
       .select('id,conteudo,autor_user_id,criado_em')
-      .eq('empresa_id', vinculo.empresaId).eq('canal', 'geral')
+      .eq('empresa_id', vinculo.empresaId);
+    consulta = destinatario
+      ? consulta.or(`and(autor_user_id.eq.${meuId},destinatario_user_id.eq.${destinatario}),and(autor_user_id.eq.${destinatario},destinatario_user_id.eq.${meuId})`)
+      : consulta.eq('canal', 'geral').is('destinatario_user_id', null);
+    const { data, error } = await consulta
       .order('criado_em', { ascending: false }).limit(100);
     if (error) { setErro(error.message); return; }
     const ids = [...new Set((data ?? []).map((m) => m.autor_user_id))];
@@ -104,13 +110,38 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
     carregar();
     const t = setInterval(carregar, 15000);
     return () => clearInterval(t);
+  }, [vinculo, destinatario]);
+
+  useEffect(() => {
+    if (!supabase || !vinculo) return;
+    (async () => {
+      const { data: sess } = await supabase!.auth.getSession();
+      const { data: vincs } = await supabase!.from('usuarios_empresas')
+        .select('user_id,pessoa_id').eq('empresa_id', vinculo.empresaId)
+        .eq('ativo', true).neq('user_id', sess.session?.user.id ?? '');
+      const pessoaIds = [...new Set((vincs ?? []).map((v) => v.pessoa_id).filter(Boolean))] as string[];
+      let nomes: Record<string, string> = {};
+      if (pessoaIds.length) {
+        const { data: ps } = await supabase!.from('pessoas')
+          .select('id,nome,nome_social').in('id', pessoaIds);
+        const porPessoa = Object.fromEntries((ps ?? [])
+          .map((p) => [p.id, nomeExibicao(p as never)]));
+        nomes = Object.fromEntries((vincs ?? [])
+          .map((v) => [v.user_id, v.pessoa_id ? (porPessoa[v.pessoa_id] ?? '—') : '—']));
+      }
+      setFuncionarios((vincs ?? []).map((v) => ({
+        user_id: v.user_id, nome: nomes[v.user_id] ?? '—' }))
+        .sort((a, b) => a.nome.localeCompare(b.nome)));
+    })();
   }, [vinculo]);
 
   async function enviar() {
     if (!supabase || !vinculo || !texto.trim()) return;
     const { data: sess } = await supabase.auth.getSession();
     const { error } = await supabase.from('chat_mensagens').insert({
-      empresa_id: vinculo.empresaId, canal: 'geral',
+      empresa_id: vinculo.empresaId,
+      canal: destinatario ? 'direto' : 'geral',
+      destinatario_user_id: destinatario || null,
       autor_user_id: sess.session?.user.id, conteudo: texto.trim(),
     });
     if (error) { setErro(error.message); return; }
@@ -120,7 +151,17 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
   return (
     <main className="pagina">
       <h2>Chat Interno</h2>
-      <p className="subtitulo">Canal geral da equipe.</p>
+      <p className="subtitulo">Canal geral ou conversa direta com um funcionário.</p>
+      <div className="painel" style={{ marginBottom: 14 }}>
+        <label style={{ display: 'grid', gap: 4, fontWeight: 600, maxWidth: 420 }}>
+          Destinatário
+          <select value={destinatario} onChange={(e) => setDestinatario(e.target.value)}>
+            <option value="">Toda a equipe (canal geral)</option>
+            {funcionarios.map((f) =>
+              <option key={f.user_id} value={f.user_id}>{f.nome}</option>)}
+          </select>
+        </label>
+      </div>
       <div className="painel">
         {erro && <p className="erro">{erro}</p>}
         <div style={{ display: 'grid', gap: 8, maxHeight: 480, overflowY: 'auto' }}>
