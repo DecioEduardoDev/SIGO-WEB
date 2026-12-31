@@ -392,15 +392,16 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
             .neq('status', 'cancelado')
             .gte('criado_em', inicio).lte('criado_em', fimDia).limit(10000),
         ]);
-        const metaGeral = (promessasPeriodo ?? [])
-          .reduce((s, p) => s + Number(p.valor), 0);
-        const recebidoGeral = (promessasPeriodo ?? [])
-          .filter((p) => p.status === 'pago')
-          .reduce((s, p) => s + Number(p.valor), 0);
         const { data: abertasTodas } = await supabase!.from('doacoes')
           .select('valor').eq('empresa_id', vinculo.empresaId)
           .eq('origem', 'telemarketing').eq('status', 'aberto').limit(10000);
         const abertas = abertasTodas ?? [];
+        // Recebido em geral = Entradas do período (mesmo número do card);
+        // meta geral = recebido + total em aberto.
+        const recebidoGeral = Number(obj.dashboard?.arrecadacao_valor ?? 0)
+          + Number(obj.dashboard?.recebido_contas_valor ?? 0);
+        const metaGeral = recebidoGeral + abertas
+          .reduce((s, p) => s + Number(p.valor), 0);
         setD((antes) => ({ ...(antes ?? {}),
           promessas_abertas_qtd: abertas.length,
           promessas_abertas_valor: abertas
