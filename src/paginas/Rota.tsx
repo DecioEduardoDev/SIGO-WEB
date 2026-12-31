@@ -47,13 +47,19 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
       colNomes = Object.fromEntries((vincs ?? [])
         .map((v) => [v.user_id, v.pessoa_id ? (porPessoa[v.pessoa_id] ?? '—') : '—']));
     }
+    const ordemSalva: string[] = JSON.parse(
+      localStorage.getItem(`sigo-rota-${data}`) ?? '[]');
     setParadas((cols ?? []).map((c) => ({
       id: c.id, valor: c.valor, status: c.status,
       doadorNome: pessoas[c.doador_pessoa_id]?.nome ?? '—',
       endereco: pessoas[c.doador_pessoa_id]?.endereco ?? '—',
       coletorNome: c.coletor_user_id ? (colNomes[c.coletor_user_id] ?? '—') : 'Sem coletor',
-    })).sort((a, b) => a.coletorNome.localeCompare(b.coletorNome)
-      || a.endereco.localeCompare(b.endereco)));
+    })).sort((a, b) => {
+      const ia = ordemSalva.indexOf(a.id); const ib = ordemSalva.indexOf(b.id);
+      if (ia >= 0 || ib >= 0) return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      return a.coletorNome.localeCompare(b.coletorNome)
+        || a.endereco.localeCompare(b.endereco);
+    }));
   }
   useEffect(() => { carregar(); }, [data, vinculo]);
 
@@ -65,6 +71,23 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
   }
 
   const coletores = [...new Set(paradas.map((p) => p.coletorNome))];
+
+  function mover(i: number, direcao: -1 | 1) {
+    const j = i + direcao;
+    if (j < 0 || j >= paradas.length) return;
+    const nova = [...paradas];
+    [nova[i], nova[j]] = [nova[j], nova[i]];
+    setParadas(nova);
+    localStorage.setItem(`sigo-rota-${data}`,
+      JSON.stringify(nova.map((p) => p.id)));
+    // Persiste ordem_rota quando a coluna existir (0034)
+    if (supabase) {
+      nova.forEach((p, idx) => {
+        supabase.from('coletas').update({ ordem_rota: idx + 1 })
+          .eq('id', p.id).then(() => undefined);
+      });
+    }
+  }
 
   return (
     <main className="pagina">
@@ -84,16 +107,20 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
         <div className="grade-wrap">
           <table className="grade">
             <thead><tr><th>#</th><th>Coletor</th><th>Doador</th><th>Endereço</th>
-              <th>Valor</th><th>Status</th></tr></thead>
+              <th>Valor</th><th>Status</th><th>Ordem</th></tr></thead>
             <tbody>
               {paradas.map((p, i) => (
                 <tr key={p.id}><td>{i + 1}</td><td>{p.coletorNome}</td>
                   <td><b>{p.doadorNome}</b></td><td>{p.endereco}</td>
                   <td>{brl(p.valor)}</td>
-                  <td><span className="selo-status">{p.status.replace('_', ' ')}</span></td></tr>
+                  <td><span className="selo-status">{p.status.replace('_', ' ')}</span></td>
+                  <td className="acoes">
+                    <button title="Subir na rota" onClick={() => mover(i, -1)}>↑</button>
+                    <button title="Descer na rota" onClick={() => mover(i, 1)}>↓</button>
+                  </td></tr>
               ))}
               {paradas.length === 0 &&
-                <tr><td colSpan={6} className="vazio">Nenhuma coleta pendente até esta data.</td></tr>}
+                <tr><td colSpan={7} className="vazio">Nenhuma coleta pendente até esta data.</td></tr>}
             </tbody>
           </table>
         </div>
