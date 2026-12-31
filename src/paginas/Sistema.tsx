@@ -161,6 +161,15 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
               <option key={f.user_id} value={f.user_id}>{f.nome}</option>)}
           </select>
         </label>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          <button className={!destinatario ? 'btn-primario' : 'btn-claro'}
+            onClick={() => setDestinatario('')}>💬 Toda a equipe</button>
+          {funcionarios.map((f) => (
+            <button key={f.user_id}
+              className={destinatario === f.user_id ? 'btn-primario' : 'btn-claro'}
+              onClick={() => setDestinatario(f.user_id)}>💬 {f.nome}</button>
+          ))}
+        </div>
       </div>
       <div className="painel">
         {erro && <p className="erro">{erro}</p>}
