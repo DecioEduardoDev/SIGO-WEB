@@ -33,7 +33,9 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
   const [carregando, setCarregando] = useState(false);
   const [setores, setSetores] = useState<Record<string, string>>({});
   const [editando, setEditando] = useState<Pessoa | null>(null);
-  const [form, setForm] = useState({ nome: '', nome_social: '', email: '', celular: '', telefone: '' });
+  const [form, setForm] = useState({ nome: '', nome_social: '', email: '', celular: '', telefone: '',
+    natureza: 'PF', setor_id: '', logradouro: '', numero: '', complemento: '',
+    bairro: '', cep: '', cidade: '', uf: '' });
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
@@ -42,27 +44,46 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       .then(({ data }) => setSetores(Object.fromEntries((data ?? []).map((x) => [x.id, x.nome]))));
   }, [vinculo]);
 
-  function abrirEdicao(p: Pessoa) {
-    setEditando(p); setSel(null);
-    setForm({ nome: nomeExibicao(p) === 'Nome a corrigir' ? '' : p.nome,
+  async function abrirEdicao(p: Pessoa) {
+    setEditando(p); setSel(null); setErro(''); setMsg('');
+    const base = { nome: nomeExibicao(p) === 'Nome a corrigir' ? '' : p.nome,
       nome_social: ROTULOS_CORROMPIDOS.includes((p.nome_social ?? '').trim().toLowerCase()) ? '' : (p.nome_social ?? ''),
-      email: p.email ?? '', celular: p.celular ?? '', telefone: p.telefone ?? '' });
+      email: p.email ?? '', celular: p.celular ?? '', telefone: p.telefone ?? '',
+      natureza: (p.documento_mascara ?? '').includes('/') ? 'PJ' : 'PF',
+      setor_id: p.setor_id ?? '', logradouro: '', numero: '', complemento: '',
+      bairro: '', cep: '', cidade: '', uf: '' };
+    setForm(base);
+    if (!supabase) return;
+    const { data } = await supabase.from('pessoas')
+      .select('endereco, natureza_juridica').eq('id', p.id).maybeSingle();
+    const end = (data?.endereco ?? {}) as Record<string, string>;
+    setForm({ ...base,
+      natureza: data?.natureza_juridica === 'PJ' || data?.natureza_juridica === 'juridica' ? 'PJ' : base.natureza,
+      logradouro: end.logradouro ?? '', numero: end.numero ?? '',
+      complemento: end.complemento ?? '', bairro: end.bairro ?? '',
+      cep: end.cep ?? '', cidade: end.cidade ?? '', uf: end.uf ?? '' });
   }
 
   async function salvar() {
     if (!supabase || !editando) return;
-    if (!form.nome.trim()) { setErro('Informe o nome.'); return; }
+    if (!form.nome.trim()) { setErro('Informe o nome completo / razão social.'); return; }
+    const mai = (v: string) => v.trim().toUpperCase();
     const { error } = await supabase.from('pessoas').update({
-      nome: form.nome.trim().toUpperCase(),
-      nome_social: form.nome_social.trim() ? form.nome_social.trim().toUpperCase() : null,
+      nome: mai(form.nome),
+      nome_social: form.nome_social.trim() ? mai(form.nome_social) : null,
       email: form.email.trim() || null,
       celular: form.celular.trim() || null,
       telefone: form.telefone.trim() || null,
+      setor_id: form.setor_id || null,
+      endereco: { logradouro: mai(form.logradouro), numero: form.numero.trim(),
+        complemento: mai(form.complemento), bairro: mai(form.bairro),
+        cep: form.cep.replace(/\D/g, ''), cidade: mai(form.cidade), uf: mai(form.uf) },
     }).eq('id', editando.id);
     if (error) { setErro(`Não foi possível salvar: ${error.message}`); return; }
-    setLista((l) => l.map((p) => p.id === editando.id ? { ...p, nome: form.nome.trim().toUpperCase(),
-      nome_social: form.nome_social.trim().toUpperCase() || null, email: form.email || null,
-      celular: form.celular || null, telefone: form.telefone || null } : p));
+    setLista((l) => l.map((p) => p.id === editando.id ? { ...p, nome: mai(form.nome),
+      nome_social: form.nome_social.trim() ? mai(form.nome_social) : null,
+      email: form.email || null, celular: form.celular || null,
+      telefone: form.telefone || null, setor_id: form.setor_id || null } : p));
     setEditando(null); setErro(''); setMsg('Pessoa salva.');
   }
 
@@ -97,6 +118,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
 
   return (
     <main className="pagina">
+      {!editando && (<>
       <h2>Pessoas</h2>
       <p className="subtitulo">Cadastro da empresa — somente leitura nesta etapa. Edição entra com a paridade do desktop.</p>
       <div className="abas">
@@ -135,7 +157,8 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         </div>
         <p className="subtitulo">{lista.length} registro(s){lista.length === 100 ? ' (primeiros 100 — refine a busca)' : ''}</p>
       </div>
-      {sel && (
+      </>)}
+      {sel && !editando && (
         <div className="painel detalhe">
           <div className="grafico-titulo">{nomeExibicao(sel)} <span className="selo">somente leitura</span></div>
           <div className="campos">
@@ -151,18 +174,75 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         </div>
       )}
       {editando && (
-        <div className="painel detalhe">
-          <div className="grafico-titulo">Editar pessoa</div>
-          <div className="campos">
-            <label>Nome *<input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} /></label>
-            <label>Nome social<input value={form.nome_social} onChange={(e) => setForm({ ...form, nome_social: e.target.value })} /></label>
-            <label>Celular<input value={form.celular} onChange={(e) => setForm({ ...form, celular: e.target.value })} /></label>
-            <label>Telefone<input value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} /></label>
-            <label>E-mail<input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+        <div className="edicao">
+          <div className="visao-topo">
+            <div>
+              <h2>Editar Pessoa</h2>
+              <p className="subtitulo">Atualize os dados cadastrais, vínculos e permissões.</p>
+            </div>
+            <div className="filtros">
+              <button className="btn-exportar" onClick={() => setEditando(null)}>← Voltar</button>
+              <button className="btn-salvar" onClick={salvar}>▣ Salvar Alterações</button>
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button className="btn-entrar" style={{ width: 'auto', padding: '9px 22px' }} onClick={salvar}>Gravar</button>
-            <button className="btn-exportar" onClick={() => setEditando(null)}>Cancelar</button>
+          {erro && <p className="erro">{erro}</p>}
+          <div className="edicao-grade">
+            <div className="painel">
+              <div className="grafico-titulo">Dados básicos</div>
+              <div className="campos" style={{ gridTemplateColumns: '1fr' }}>
+                <div>
+                  <div className="rotulo-campo">Tipo</div>
+                  <label className="radio"><input type="radio" checked={form.natureza === 'PF'}
+                    onChange={() => setForm({ ...form, natureza: 'PF' })} /> Pessoa Física</label>
+                  <label className="radio"><input type="radio" checked={form.natureza === 'PJ'}
+                    onChange={() => setForm({ ...form, natureza: 'PJ' })} /> Pessoa Jurídica</label>
+                </div>
+                <label>Nome completo / Razão social
+                  <input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} /></label>
+                <label>Nome social
+                  <input value={form.nome_social} onChange={(e) => setForm({ ...form, nome_social: e.target.value })} /></label>
+                <div className="campos" style={{ margin: 0 }}>
+                  <label>{form.natureza === 'PJ' ? 'CNPJ' : 'CPF'}
+                    <input readOnly value={editando.documento_mascara ?? ''} />
+                    <span className="ajuda">O documento é sempre mascarado em listagens (ex.: 999.xxx.xxx-99).</span></label>
+                  <label>Telefone
+                    <input value={form.telefone || form.celular}
+                      onChange={(e) => setForm({ ...form, telefone: e.target.value, celular: e.target.value })} /></label>
+                </div>
+                <label>E-mail
+                  <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+                <label>Setor
+                  <select value={form.setor_id} onChange={(e) => setForm({ ...form, setor_id: e.target.value })}>
+                    <option value="">Selecionar setor…</option>
+                    {Object.entries(setores).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                  </select></label>
+              </div>
+            </div>
+            <div className="painel">
+              <div className="grafico-titulo">Endereço</div>
+              <div className="campos" style={{ gridTemplateColumns: '1fr' }}>
+                <div className="linha-end">
+                  <label style={{ flex: 3 }}>Logradouro
+                    <input value={form.logradouro} onChange={(e) => setForm({ ...form, logradouro: e.target.value })} /></label>
+                  <label style={{ flex: 1 }}>Nº
+                    <input value={form.numero} onChange={(e) => setForm({ ...form, numero: e.target.value })} /></label>
+                </div>
+                <label>Complemento
+                  <input value={form.complemento} onChange={(e) => setForm({ ...form, complemento: e.target.value })} /></label>
+                <div className="linha-end">
+                  <label style={{ flex: 2 }}>Bairro
+                    <input value={form.bairro} onChange={(e) => setForm({ ...form, bairro: e.target.value })} /></label>
+                  <label style={{ flex: 1 }}>CEP
+                    <input value={form.cep} onChange={(e) => setForm({ ...form, cep: e.target.value })} /></label>
+                </div>
+                <div className="linha-end">
+                  <label style={{ flex: 3 }}>Cidade
+                    <input value={form.cidade} onChange={(e) => setForm({ ...form, cidade: e.target.value })} /></label>
+                  <label style={{ flex: 1 }}>UF
+                    <input maxLength={2} value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value })} /></label>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
