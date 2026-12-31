@@ -12,6 +12,10 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
   const [data, setData] = useState(new Date().toISOString().slice(0, 10));
   const [paradas, setParadas] = useState<Parada[]>([]);
   const [erro, setErro] = useState('');
+  const [chegadas, setChegadas] = useState<{ id: string; coleta_id: string;
+    clicado_em: string; latitude: number | null; longitude: number | null;
+    precisao_metros: number | null; fonte_localizacao: string }[]>([]);
+  const [chegadaSel, setChegadaSel] = useState<string>('');
 
   async function carregar() {
     if (!supabase || !vinculo) return;
@@ -68,6 +72,17 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
     }));
   }
   useEffect(() => { carregar(); }, [data, vinculo]);
+  useEffect(() => {
+    if (!supabase || !vinculo) return;
+    if (!['admin', 'gestor_administrativo', 'supervisor_coleta',
+      'suporte_tecnologico'].includes(vinculo.perfil)) return;
+    supabase.from('coletor_chegadas')
+      .select('id,coleta_id,clicado_em,latitude,longitude,precisao_metros,fonte_localizacao')
+      .eq('empresa_id', vinculo.empresaId)
+      .gte('clicado_em', data).lte('clicado_em', `${data}T23:59:59`)
+      .order('clicado_em', { ascending: false }).limit(200)
+      .then(({ data: chs }) => setChegadas(chs ?? []));
+  }, [data, vinculo]);
 
   function abrirRota(coletor: string) {
     const enderecos = paradas.filter((p) => p.coletorNome === coletor)
@@ -156,6 +171,42 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
           </table>
         </div>
       </div>
+      {['admin', 'gestor_administrativo', 'supervisor_coleta',
+        'suporte_tecnologico'].includes(vinculo?.perfil ?? '') && (
+        <div className="painel" style={{ marginTop: 14 }}>
+          <h3>Mapa da chegada (Cheguei)</h3>
+          <p className="subtitulo">Horário e GPS do clique do coletor — só gestão.</p>
+          {!chegadas.length && <p>Nenhuma chegada registrada nesta data.</p>}
+          <table className="grade">
+            <thead><tr><th>Horário</th><th>Precisão</th><th>Fonte</th>
+              <th>Mapa</th></tr></thead>
+            <tbody>
+              {chegadas.map((ch) => (
+                <tr key={ch.id}>
+                  <td>{new Date(ch.clicado_em).toLocaleString('pt-BR')}</td>
+                  <td>{ch.precisao_metros != null
+                    ? `${Math.round(ch.precisao_metros)} m` : '—'}</td>
+                  <td>{ch.fonte_localizacao}</td>
+                  <td>{ch.latitude != null && ch.longitude != null ? (<>
+                    <button className="btn-claro"
+                      onClick={() => setChegadaSel(
+                        chegadaSel === ch.id ? '' : ch.id)}>🗺 Ver no mapa</button>{' '}
+                    <a target="_blank" rel="noreferrer"
+                      href={`https://www.google.com/maps/search/?api=1&query=${ch.latitude},${ch.longitude}`}>
+                      Abrir no Google Maps</a>
+                  </>) : 'sem coordenadas'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {chegadas.filter((ch) => ch.id === chegadaSel
+            && ch.latitude != null && ch.longitude != null).map((ch) => (
+            <iframe key={ch.id} title="Mapa da chegada"
+              style={{ width: '100%', height: 360, border: 0, marginTop: 12 }}
+              src={`https://www.openstreetmap.org/export/embed.html?bbox=${(ch.longitude! - 0.005)},${(ch.latitude! - 0.003)},${(ch.longitude! + 0.005)},${(ch.latitude! + 0.003)}&layer=mapnik&marker=${ch.latitude},${ch.longitude}`} />
+          ))}
+        </div>
+      )}
     </main>
   );
 }
