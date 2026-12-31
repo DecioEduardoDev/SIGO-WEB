@@ -393,7 +393,7 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
           valor: d ? brl(v('comissoes_pagas_valor')) : '—',
           delta: d ? `${v('comissoes_pagas_qtd')}% sobre ${brl(v('arrecadacao_valor'))} recebidos${v('comissao_ja_pago') ? ` · ${brl(v('comissao_ja_pago'))} já pagos` : ''}` : '' }
       : { rotulo: 'Comissões pagas', icone: '%', valor: d ? brl(v('comissoes_pagas_valor')) : '—', delta: d ? `${num(v('comissoes_pagas_qtd'))} fechamentos` : '' },
-    { rotulo: vinculo?.perfil === 'coletor' ? 'Promessas recebidas' : 'Conversão telemarketing', icone: '%', valor: d ? `${v('conversao_percentual').toFixed(1).replace('.', ',')}%` : '—', delta: d ? `${num(v('telemarketing_contatos'))} ${vinculo?.perfil === 'coletor' ? 'coletas no período' : 'contatos'}` : '' },
+    { rotulo: vinculo?.perfil === 'coletor' ? 'Promessas recebidas' : 'Conversão telemarketing', icone: '%', valor: d ? `${Math.min(100, v('conversao_percentual')).toFixed(1).replace('.', ',')}%` : '—', delta: d ? `${num(v('telemarketing_contatos'))} ${vinculo?.perfil === 'coletor' ? 'coletas no período' : 'contatos'}` : '' },
   ];
   const max = Math.max(1, ...serie.map((p) => p.valor));
   const pontos = serie.map((p, i) => `${(i / Math.max(1, serie.length - 1)) * 560 + 20},${170 - (p.valor / max) * 140}`).join(' ');
