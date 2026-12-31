@@ -42,7 +42,13 @@ button { cursor: pointer; font-family: inherit; }
 .login-card .sub { margin: 0; text-align: center; color: var(--muted-foreground); }
 .login-card label { display: grid; gap: 6px; font-weight: 500; }
 .login-card input, .busca { padding: 9px 12px; border: 1px solid var(--border);
-  border-radius: calc(var(--radius) - 4px); font-size: 14px; width: 100%; font-family: inherit; background: var(--card); }
+  border-radius: calc(var(--radius) - 4px); font-size: 14px; width: 100%; font-family: inherit;
+  background: var(--card); color: var(--foreground); caret-color: var(--foreground); }
+.login-card input::placeholder, .busca::placeholder { color: var(--muted-foreground); opacity: 1; }
+.login-card input:-webkit-autofill, .busca:-webkit-autofill {
+  -webkit-text-fill-color: var(--foreground);
+  -webkit-box-shadow: 0 0 0 1000px var(--card) inset;
+  transition: background-color 9999s ease-in-out 0s; }
 .login-card input:focus, .busca:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
 .btn-entrar { background: var(--primary); color: var(--primary-foreground); border: 0;
   border-radius: calc(var(--radius) - 4px); padding: 11px; font-size: 15px; font-weight: 600; }
