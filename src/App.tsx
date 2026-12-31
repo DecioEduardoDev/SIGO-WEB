@@ -88,6 +88,12 @@ function Login() {
         <button type="button" className="link-senha"
           onClick={() => { setRecuperando(!recuperando); setErro(''); setAviso(''); }}>
           {recuperando ? '← Voltar ao login' : 'Esqueci minha senha'}</button>
+        <p style={{ textAlign: 'center', marginTop: 14 }}>
+          Doador? <a href="https://falling-voice-4574.ubersyssistemas.workers.dev"
+            target="_blank" rel="noreferrer"
+            style={{ color: '#2dd4bf', fontWeight: 600 }}>
+            Acesse o portal do doador</a>
+        </p>
         <footer>{COPYRIGHT}<br /><span className="build">build {__BUILD_STAMP__}</span></footer>
       </form>
     </main>
