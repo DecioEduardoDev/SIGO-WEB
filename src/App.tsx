@@ -360,7 +360,7 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
   const cartoes = [
     { rotulo: 'Atendimentos', icone: '♡', valor: d ? num(v('atendimentos_qtd')) : '—', delta: d ? `${num(v('agendados_qtd'))} agendados · ${num(v('faltas_qtd'))} faltas` : '' },
     { rotulo: 'Promessas abertas', icone: '♡', valor: d ? num(v('promessas_abertas_qtd')) : '—', delta: d ? brl(v('promessas_abertas_valor')) : '' },
-    { rotulo: 'Entradas', icone: '↗', valor: d ? brl(v('arrecadacao_valor') + v('recebido_contas_valor')) : '—', delta: d ? `${num(v('arrecadacao_qtd'))} arrecadações` : '' },
+    { rotulo: vinculo?.perfil === 'coletor' ? 'Recebido por você' : 'Entradas', icone: '↗', valor: d ? brl(v('arrecadacao_valor') + v('recebido_contas_valor')) : '—', delta: d ? `${num(v('arrecadacao_qtd'))} ${vinculo?.perfil === 'coletor' ? 'doações recebidas' : 'arrecadações'}` : '' },
     { rotulo: 'Saídas', icone: '↘', valor: d ? brl(v('saidas_pagas_valor')) : '—', delta: d ? `${num(v('saidas_pagas_qtd'))} pagamentos` : '' },
     ['coletor', 'operador_telemarketing'].includes(vinculo?.perfil ?? '')
       ? { rotulo: 'Meta de recebimentos (mês)', icone: '◎',
