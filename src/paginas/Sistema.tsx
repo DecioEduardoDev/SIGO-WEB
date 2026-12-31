@@ -71,6 +71,7 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
   const [erro, setErro] = useState('');
   const [destinatario, setDestinatario] = useState('');
   const [funcionarios, setFuncionarios] = useState<{ user_id: string; nome: string }[]>([]);
+  const [ativos, setAtivos] = useState<Set<string>>(new Set());
 
   async function carregar() {
     if (!supabase || !vinculo) return;
@@ -115,6 +116,20 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
   useEffect(() => {
     if (!supabase || !vinculo) return;
     (async () => {
+      const { data: sessA } = await supabase!.auth.getSession();
+      const meu = sessA.session?.user.id ?? '';
+      const { data: msgs } = await supabase!.from('chat_mensagens')
+        .select('autor_user_id,destinatario_user_id')
+        .eq('empresa_id', vinculo.empresaId)
+        .or(`autor_user_id.eq.${meu},destinatario_user_id.eq.${meu}`)
+        .limit(1000);
+      const conjunto = new Set<string>();
+      (msgs ?? []).forEach((m) => {
+        if (m.autor_user_id && m.autor_user_id !== meu) conjunto.add(m.autor_user_id);
+        if (m.destinatario_user_id && m.destinatario_user_id !== meu)
+          conjunto.add(m.destinatario_user_id);
+      });
+      setAtivos(conjunto);
       const rpc = await supabase!.rpc('chat_destinatarios',
         { _empresa_id: vinculo.empresaId });
       if (!rpc.error && rpc.data?.length) {
@@ -179,7 +194,8 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
           <button className={!destinatario ? 'btn-primario' : 'btn-claro'}
             onClick={() => setDestinatario('')}>💬 Toda a equipe</button>
-          {funcionarios.map((f) => (
+          {funcionarios.filter((f) =>
+            ativos.has(f.user_id) || destinatario === f.user_id).map((f) => (
             <button key={f.user_id}
               className={destinatario === f.user_id ? 'btn-primario' : 'btn-claro'}
               onClick={() => setDestinatario(f.user_id)}>💬 {f.nome}</button>
