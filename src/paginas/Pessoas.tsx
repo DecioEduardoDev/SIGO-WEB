@@ -165,10 +165,51 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       cep: end.cep ?? '', cidade: end.cidade ?? '', uf: end.uf ?? '' });
   }
 
+  function novaPessoa() {
+    setSel(null); setErro(''); setMsg('');
+    setTiposSel(['doador']);
+    setForm({ nome: '', nome_social: '', email: '', celular: '', telefone: '',
+      natureza: 'PF', setor_id: '', logradouro: '', numero: '', complemento: '',
+      bairro: '', cep: '', cidade: '', uf: '' });
+    setEditando({ id: '', nome: '', nome_social: null, tipos: ['doador'],
+      documento_mascara: null, email: null, telefone: null, celular: null,
+      ativo: true, setor_id: null } as Pessoa);
+  }
+
   async function salvar() {
     if (!supabase || !editando) return;
     if (!form.nome.trim()) { setErro('Informe o nome completo / razão social.'); return; }
     const mai = (v: string) => v.trim().toUpperCase();
+    if (!editando.id) {
+      const { data: nova, error: erroNova } = await supabase.from('pessoas')
+        .insert({
+          empresa_id: vinculo?.empresaId, tipos: tiposSel,
+          nome: mai(form.nome),
+          nome_social: form.nome_social.trim() ? mai(form.nome_social) : null,
+          email: form.email.trim() || null,
+          celular: form.celular.trim() || null,
+          telefone: form.telefone.trim() || null,
+          setor_id: form.setor_id || null, ativo: true,
+          endereco: { logradouro: mai(form.logradouro), numero: form.numero.trim(),
+            complemento: mai(form.complemento), bairro: mai(form.bairro),
+            cep: form.cep.replace(/\D/g, ''), cidade: mai(form.cidade), uf: mai(form.uf) },
+        }).select('id').single();
+      if (erroNova || !nova) {
+        setErro(`Não foi possível cadastrar: ${erroNova?.message}`); return;
+      }
+      if (tiposSel.includes('doador')) {
+        await supabase.from('doadores').insert({
+          pessoa_id: nova.id, aceita_contato: doador.aceita_contato });
+      }
+      setLista((l) => [{ id: nova.id, nome: mai(form.nome),
+        nome_social: form.nome_social.trim() ? mai(form.nome_social) : null,
+        tipos: tiposSel, documento_mascara: null,
+        email: form.email || null, telefone: form.telefone || null,
+        celular: form.celular || null, ativo: true,
+        setor_id: form.setor_id || null } as Pessoa, ...l]);
+      setEditando(null); setErro(''); setMsg('Pessoa cadastrada.');
+      return;
+    }
     const { error } = await supabase.from('pessoas').update({
       tipos: tiposSel,
       nome: mai(form.nome),
@@ -373,7 +414,10 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
   return (
     <main className="pagina">
       {!editando && (<>
-      <h2>Pessoas</h2>
+      <div className="visao-topo">
+        <h2>Pessoas</h2>
+        <button className="btn-salvar" onClick={novaPessoa}>+ Nova pessoa</button>
+      </div>
       <p className="subtitulo">Cadastro da empresa — somente leitura nesta etapa. Edição entra com a paridade do desktop.</p>
       <div className="abas">
         {TIPOS.map(([k, v]) => (
@@ -438,7 +482,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         <div className="edicao">
           <div className="visao-topo">
             <div>
-              <h2>Editar Pessoa</h2>
+              <h2>{editando.id ? 'Editar Pessoa' : 'Nova Pessoa'}</h2>
               <p className="subtitulo">Atualize os dados cadastrais, vínculos e permissões.</p>
             </div>
             <div className="filtros">
