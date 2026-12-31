@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ROTULO_PERFIL } from '../lib/sessao';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
 import { mascaraTelefone, mascaraTelefoneDigitando } from '../lib/formato';
@@ -65,6 +66,8 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     parentesco: string | null; data_nascimento: string | null;
     documento_mascara: string | null }[]>([]);
   const [novoDep, setNovoDep] = useState({ nome: '', parentesco: 'Filho(a)', data_nascimento: '' });
+  const [acessoForm, setAcessoForm] = useState({ criar: false, login: '', perfil: '',
+    senha: '', confirmar: '', mostrarSenha: false, exigirTroca: true, ativo: true });
   const [historico, setHistorico] = useState<{ id: string; acao: string;
     criado_em: string; detalhes: unknown }[]>([]);
 
@@ -108,6 +111,8 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     ]);
     setDependentes(deps ?? []); setHistorico(logs ?? []);
     setAcesso(vinc ? { email: p.email ?? '—', ativo: vinc.ativo } : null);
+    setAcessoForm((a) => ({ ...a, criar: Boolean(vinc), login: p.email ?? '',
+      ativo: vinc?.ativo ?? true }));
     const { data: at } = await supabase!.from('atendidos').select('*')
       .eq('pessoa_id', p.id).maybeSingle();
     if (at) setAtendido({
@@ -277,6 +282,46 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     }, 300);
     return () => clearTimeout(t);
   }, [vinculo, busca, tipo]);
+
+  async function salvarAcesso() {
+    if (!supabase || !editando || !vinculo) return;
+    if (!acessoForm.perfil) { setErro('Selecione o perfil (RBAC) do usuário.'); return; }
+    if (acesso) {
+      const { error } = await supabase.from('usuarios_empresas')
+        .update({ perfil: acessoForm.perfil, ativo: acessoForm.ativo })
+        .eq('pessoa_id', editando.id).eq('empresa_id', vinculo.empresaId);
+      if (error) { setErro(`Não foi possível salvar acesso: ${error.message}`); return; }
+      setAcesso({ ...acesso, ativo: acessoForm.ativo });
+      setMsg('Usuário de acesso salvo.'); return;
+    }
+    if (acessoForm.senha.length < 8 || !/[A-Za-zÀ-ÿ]/.test(acessoForm.senha)
+        || !/[0-9]/.test(acessoForm.senha)) {
+      setErro('Senha inicial: mínimo 8 caracteres, com letra e número.'); return;
+    }
+    if (acessoForm.senha !== acessoForm.confirmar) {
+      setErro('A confirmação não confere com a senha inicial.'); return;
+    }
+    const { data, error } = await supabase.functions.invoke('criar-usuario', {
+      body: { email: acessoForm.login.trim().toLowerCase(),
+        nome: nomeExibicao(editando), empresa_id: vinculo.empresaId,
+        senha_inicial: acessoForm.senha },
+    });
+    if (error || !data?.user_id) {
+      setErro(`Não foi possível criar o login: ${error?.message ?? data?.erro ?? 'resposta inesperada'}`);
+      return;
+    }
+    const { error: erroVinc } = await supabase.from('usuarios_empresas').insert({
+      user_id: data.user_id, empresa_id: vinculo.empresaId,
+      pessoa_id: editando.id, perfil: acessoForm.perfil,
+      unidade_id: vinculo.unidadeId, ativo: acessoForm.ativo,
+    });
+    if (erroVinc) { setErro(`Login criado, mas o vínculo falhou: ${erroVinc.message}`); return; }
+    setAcesso({ email: acessoForm.login.trim().toLowerCase(), ativo: acessoForm.ativo });
+    setAcessoForm((a) => ({ ...a, senha: '', confirmar: '' }));
+    setMsg(data.ja_existia
+      ? 'Login já existia (senha mantida); vínculo criado.'
+      : 'Usuário criado. No primeiro acesso ele troca a senha inicial.');
+  }
 
   async function adicionarDependente() {
     if (!supabase || !editando || !vinculo || !novoDep.nome.trim()) return;
@@ -601,16 +646,79 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                     </>
                   )}
                   {subAbaFunc === 'acesso' && (
-                    <div className="campos" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                      <label>E-mail de acesso<input readOnly value={acesso?.email ?? 'Sem acesso'} /></label>
-                      <label>Status<input readOnly value={acesso ? (acesso.ativo ? 'Ativo' : 'Bloqueado') : '—'} /></label>
-                      <p className="subtitulo" style={{ gridColumn: '1 / -1' }}>
-                        {acesso
-                          ? <>Perfil, unidade e bloqueio deste login são gerenciados em{' '}
-                              <Link to="/usuarios">Usuários</Link>.</>
-                          : 'Este funcionário ainda não tem login. Criar acesso (senha inicial definida por você, troca obrigatória no 1º acesso) entra na etapa da Edge Function criar-usuario.'}
-                      </p>
-                    </div>
+                    <>
+                      <div className="toggle-box">
+                        <div><b>Criar usuário do sistema</b>
+                          <div className="ajuda">Permite acesso com login e senha vinculados a esta pessoa.</div></div>
+                        <button className={acessoForm.criar ? 'switch ligado' : 'switch'}
+                          onClick={() => setAcessoForm({ ...acessoForm, criar: !acessoForm.criar })}
+                          aria-label="Criar usuário do sistema"><span /></button>
+                      </div>
+                      {acessoForm.criar && (
+                        <>
+                          <div className="campos">
+                            <label>Login<input value={acessoForm.login} readOnly={Boolean(acesso)}
+                              placeholder="email@exemplo.com"
+                              onChange={(e) => setAcessoForm({ ...acessoForm, login: e.target.value })} /></label>
+                            <label>Perfil (RBAC)
+                              <select value={acessoForm.perfil}
+                                onChange={(e) => setAcessoForm({ ...acessoForm, perfil: e.target.value })}>
+                                <option value="">Selecionar perfil…</option>
+                                {Object.entries(ROTULO_PERFIL).map(([k, v]) =>
+                                  <option key={k} value={k}>{v}</option>)}
+                              </select></label>
+                          </div>
+                          {!acesso && (
+                            <>
+                              <div style={{ display: 'flex', justifyContent: 'space-between',
+                                alignItems: 'center', marginTop: 14 }}>
+                                <b>Senha inicial</b>
+                                <span style={{ display: 'flex', gap: 8 }}>
+                                  <button className="btn-exportar" onClick={() => {
+                                    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+                                    const senha = Array.from(crypto.getRandomValues(new Uint8Array(12)),
+                                      (n) => chars[n % chars.length]).join('');
+                                    setAcessoForm({ ...acessoForm, senha, confirmar: senha, mostrarSenha: true });
+                                  }}>↻ Gerar senha forte</button>
+                                </span>
+                              </div>
+                              <div className="campos">
+                                <label><span style={{ display: 'flex', gap: 8 }}>
+                                  <input type={acessoForm.mostrarSenha ? 'text' : 'password'}
+                                    value={acessoForm.senha} placeholder="Mínimo 8 caracteres"
+                                    onChange={(e) => setAcessoForm({ ...acessoForm, senha: e.target.value })} />
+                                  <button className="btn-exportar" title="Mostrar/ocultar"
+                                    onClick={() => setAcessoForm({ ...acessoForm,
+                                      mostrarSenha: !acessoForm.mostrarSenha })}>👁</button>
+                                </span></label>
+                                <label><input type={acessoForm.mostrarSenha ? 'text' : 'password'}
+                                  value={acessoForm.confirmar} placeholder="Confirmar senha"
+                                  onChange={(e) => setAcessoForm({ ...acessoForm, confirmar: e.target.value })} /></label>
+                              </div>
+                              <div className="toggle-box" style={{ marginTop: 14 }}>
+                                <div><b>Exigir troca no 1º acesso</b>
+                                  <div className="ajuda">O usuário será solicitado a redefinir a senha ao entrar.</div></div>
+                                <button className={acessoForm.exigirTroca ? 'switch ligado' : 'switch'}
+                                  onClick={() => setAcessoForm({ ...acessoForm, exigirTroca: !acessoForm.exigirTroca })}
+                                  aria-label="Exigir troca no primeiro acesso"><span /></button>
+                              </div>
+                            </>
+                          )}
+                          <div className="toggle-box" style={{ marginTop: 14 }}>
+                            <div><b>Usuário ativo</b>
+                              <div className="ajuda">Desative para bloquear o acesso sem excluir a conta.</div></div>
+                            <button className={acessoForm.ativo ? 'switch ligado' : 'switch'}
+                              onClick={() => setAcessoForm({ ...acessoForm, ativo: !acessoForm.ativo })}
+                              aria-label="Usuário ativo"><span /></button>
+                          </div>
+                          <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
+                            <button className="btn-salvar" onClick={salvarAcesso}>
+                              {acesso ? 'Salvar acesso' : 'Criar usuário'}</button>
+                            <span className="ajuda">Gerenciar todos em <Link to="/usuarios">Usuários</Link></span>
+                          </div>
+                        </>
+                      )}
+                    </>
                   )}
                   {subAbaFunc === 'historico' && (
                     <div className="grade-wrap">
