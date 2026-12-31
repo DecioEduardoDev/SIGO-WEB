@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
 import { nomeExibicao } from './Pessoas';
+import { mascaraMoedaDigitando, moedaParaNumero } from '../lib/formato';
 
 interface Promessa {
   id: string; doador_pessoa_id: string; valor: number; forma: string | null;
@@ -98,7 +99,7 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
 
   async function salvar() {
     if (!supabase || !vinculo) return;
-    const valor = Number(form.valor.replace(',', '.'));
+    const valor = moedaParaNumero(form.valor);
     if (!valor || valor <= 0) { setErro('Informe um valor válido.'); return; }
     if (nova) {
       const doador = doadores.find((d) => d.nome === form.doador);
@@ -165,7 +166,7 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
             {doadores.map((d) => <option key={d.id} value={d.nome} />)}
           </datalist>
           <label>Valor (R$)<input value={form.valor} placeholder="0,00"
-            onChange={(e) => setForm({ ...form, valor: e.target.value })} /></label>
+            onChange={(e) => setForm({ ...form, valor: mascaraMoedaDigitando(e.target.value) })} /></label>
           <label>Vencimento<input type="date" value={form.vencimento}
             onChange={(e) => setForm({ ...form, vencimento: e.target.value })} /></label>
           <label>Forma

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
 import { nomeExibicao } from './Pessoas';
+import { mascaraMoedaDigitando, moedaParaNumero } from '../lib/formato';
 import { mascaraTelefone } from '../lib/formato';
 
 interface Lote { id: string; nome: string; setor_id: string | null;
@@ -206,7 +207,7 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
   async function registrarLigacao() {
     if (!supabase || !vinculo || !ligacao) return;
     if (resultado.efetivada && resultado.situacao === 'promessa') {
-      const valor = Number(resultado.valor.replace(',', '.'));
+      const valor = moedaParaNumero(resultado.valor);
       if (!valor || valor <= 0) { setErro('Informe o valor da promessa.'); return; }
       const { data: sess } = await supabase.auth.getSession();
       const { error } = await supabase.from('doacoes').insert({
@@ -265,7 +266,7 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
             </select></label>
           {resultado.situacao === 'promessa' && (<>
             <label>Valor da promessa (R$)<input value={resultado.valor} placeholder="0,00"
-              onChange={(e) => setResultado({ ...resultado, valor: e.target.value })} /></label>
+              onChange={(e) => setResultado({ ...resultado, valor: mascaraMoedaDigitando(e.target.value) })} /></label>
             <label>Vencimento<input type="date" value={resultado.vencimento}
               onChange={(e) => setResultado({ ...resultado, vencimento: e.target.value })} /></label>
             <label>Forma

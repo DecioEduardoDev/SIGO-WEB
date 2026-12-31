@@ -13,3 +13,13 @@ export function mascaraTelefoneDigitando(v: string): string {
   if (d.length <= 10) return `(${d.slice(0, 2)})${d.slice(2, 6)}-${d.slice(6)}`;
   return `(${d.slice(0, 2)})${d.slice(2, 7)}-${d.slice(7)}`;
 }
+// Máscara de moeda enquanto digita: 123456 -> 1.234,56
+export function mascaraMoedaDigitando(v: string): string {
+  const d = v.replace(/\D/g, '');
+  if (!d) return '';
+  const n = Number(d) / 100;
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+export function moedaParaNumero(v: string): number {
+  return Number(v.replace(/\./g, '').replace(',', '.')) || 0;
+}

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ROTULO_PERFIL } from '../lib/sessao';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
-import { mascaraTelefone, mascaraTelefoneDigitando } from '../lib/formato';
+import { mascaraTelefone, mascaraTelefoneDigitando, mascaraMoedaDigitando } from '../lib/formato';
 
 interface Pessoa {
   id: string; nome: string; nome_social: string | null; tipos: string[];
@@ -599,9 +599,9 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                         <label>CTPS (número/série)<input value={func.ctps} placeholder="000000 / 000-SP"
                           onChange={(e) => setFunc({ ...func, ctps: e.target.value })} /></label>
                         <label>Salário<input value={func.salario} placeholder="R$ 0,00"
-                          onChange={(e) => setFunc({ ...func, salario: e.target.value })} /></label>
+                          onChange={(e) => setFunc({ ...func, salario: mascaraMoedaDigitando(e.target.value) })} /></label>
                         <label>Salário família<input value={func.salario_familia} placeholder="R$ 0,00"
-                          onChange={(e) => setFunc({ ...func, salario_familia: e.target.value })} /></label>
+                          onChange={(e) => setFunc({ ...func, salario_familia: mascaraMoedaDigitando(e.target.value) })} /></label>
                       </div>
                       <label style={{ display: 'grid', gap: 8, fontWeight: 600, marginTop: 14 }}>Comissão
                         <span style={{ display: 'flex', gap: 16, alignItems: 'center', fontWeight: 400 }}>

@@ -415,6 +415,24 @@ function TrocarSenha() {
 }
 
 export default function App() {
+  useEffect(() => {
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key !== 'Enter') return;
+      const alvo = e.target as HTMLElement;
+      if (!['INPUT', 'SELECT'].includes(alvo.tagName)) return;
+      if ((alvo as HTMLInputElement).type === 'submit') return;
+      const campos = [...document.querySelectorAll<HTMLElement>(
+        'input:not([type=hidden]):not([readonly]), select, textarea')]
+        .filter((c) => !(c as HTMLInputElement).disabled && c.offsetParent !== null);
+      const i = campos.indexOf(alvo);
+      if (i >= 0 && i < campos.length - 1) {
+        e.preventDefault();
+        campos[i + 1].focus();
+      }
+    }
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, []);
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
