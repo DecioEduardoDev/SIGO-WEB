@@ -15,11 +15,17 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
 
   async function carregar() {
     if (!supabase || !vinculo) return;
-    const { data: cols, error } = await supabase.from('coletas')
+    let consulta = supabase.from('coletas')
       .select('id,doador_pessoa_id,coletor_user_id,valor,status,agendada_para')
       .eq('empresa_id', vinculo.empresaId)
       .in('status', ['pendente', 'em_rota'])
-      .lte('agendada_para', data).order('agendada_para').limit(300);
+      .lte('agendada_para', data);
+    if (vinculo.perfil === 'coletor') {
+      const { data: sess } = await supabase.auth.getSession();
+      consulta = consulta.eq('coletor_user_id', sess.session?.user.id ?? '');
+    }
+    const { data: cols, error } = await consulta
+      .order('agendada_para').limit(300);
     if (error) { setErro(error.message); return; }
     const pessoaIds = [...new Set((cols ?? []).map((c) => c.doador_pessoa_id))];
     let pessoas: Record<string, { nome: string; endereco: string }> = {};
