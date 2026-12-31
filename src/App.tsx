@@ -276,6 +276,13 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
             promessas_abertas_valor: pendentes.reduce((s, c) => s + Number(c.valor), 0),
             arrecadacao_valor: coletadas.reduce((s, c) => s + Number(c.valor), 0),
             arrecadacao_qtd: coletadas.length,
+            coleta_coletadas_qtd: coletadas.length,
+            coleta_pendentes_qtd: pendentes.length,
+            coleta_nao_coletadas_qtd: noPeriodo.filter((c) =>
+              ['nao_encontrado', 'recusado', 'reagendado'].includes(c.status)).length,
+            coleta_canceladas_qtd: noPeriodo.filter((c) =>
+              c.status === 'cancelado').length,
+            coleta_valor_coletado: coletadas.reduce((s, c) => s + Number(c.valor), 0),
           });
         } else {
           const { data: promessas, error } = await supabase!.from('doacoes')
