@@ -314,7 +314,7 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
           });
         }
         const { data: regras } = await supabase!.from('regras_comissao')
-          .select('meta_mensal,aplica_a,beneficiario_user_id')
+          .select('meta_mensal,percentual,aplica_a,beneficiario_user_id')
           .eq('empresa_id', vinculo.empresaId).eq('ativo', true).limit(100);
         const minha = (regras ?? []).find((r) =>
           r.beneficiario_user_id === meuId)
@@ -323,6 +323,25 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
           setD((antes) => ({ ...(antes ?? {}),
             meta_mensal: Number(minha.meta_mensal) }));
         }
+        // Previsão de comissão: recebido no período × % cadastrado,
+        // descontando o que já foi pago no período.
+        const percentual = Number(minha?.percentual ?? 0);
+        const { data: pagas } = await supabase!.from('comissoes')
+          .select('valor,situacao,pago_em')
+          .eq('empresa_id', vinculo.empresaId)
+          .eq('beneficiario_user_id', meuId)
+          .eq('situacao', 'pago')
+          .gte('pago_em', inicio).lte('pago_em', fimDia).limit(1000);
+        const jaPago = (pagas ?? [])
+          .reduce((s, c) => s + Number(c.valor), 0);
+        setD((antes) => {
+          const recebido = Number(antes?.arrecadacao_valor ?? 0);
+          const previsao = Math.max(0, recebido * percentual / 100 - jaPago);
+          return { ...(antes ?? {}),
+            comissoes_pagas_valor: previsao,
+            comissoes_pagas_qtd: percentual,
+            comissao_ja_pago: jaPago };
+        });
         setErro('');
       })();
       return;
@@ -351,7 +370,11 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
             : 'sem promessas no período') : '' }
       : { rotulo: 'Medicamentos distribuídos', icone: '♡', valor: d ? num(v('medicamentos_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_farmacia_qtd'))} alertas` : '' },
     { rotulo: 'Bens distribuídos', icone: '▣', valor: d ? num(v('bens_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_estoque_qtd'))} alertas de estoque` : '' },
-    { rotulo: 'Comissões pagas', icone: '%', valor: d ? brl(v('comissoes_pagas_valor')) : '—', delta: d ? `${num(v('comissoes_pagas_qtd'))} fechamentos` : '' },
+    ['coletor', 'operador_telemarketing'].includes(vinculo?.perfil ?? '')
+      ? { rotulo: 'Previsão de comissão', icone: '%',
+          valor: d ? brl(v('comissoes_pagas_valor')) : '—',
+          delta: d ? `${v('comissoes_pagas_qtd')}% sobre ${brl(v('arrecadacao_valor'))} recebidos${v('comissao_ja_pago') ? ` · ${brl(v('comissao_ja_pago'))} já pagos` : ''}` : '' }
+      : { rotulo: 'Comissões pagas', icone: '%', valor: d ? brl(v('comissoes_pagas_valor')) : '—', delta: d ? `${num(v('comissoes_pagas_qtd'))} fechamentos` : '' },
     { rotulo: vinculo?.perfil === 'coletor' ? 'Promessas recebidas' : 'Conversão telemarketing', icone: '%', valor: d ? `${v('conversao_percentual').toFixed(1).replace('.', ',')}%` : '—', delta: d ? `${num(v('telemarketing_contatos'))} ${vinculo?.perfil === 'coletor' ? 'coletas no período' : 'contatos'}` : '' },
   ];
   const max = Math.max(1, ...serie.map((p) => p.valor));
