@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
-import { MODULOS } from './lib/modulos';
+import { MODULOS, type Perfil } from './lib/modulos';
+import { carregarVinculos, ROTULO_PERFIL, type Vinculo } from './lib/sessao';
 import { supabase, supabaseConfigured } from './lib/supabase';
 
 const COPYRIGHT = '© UberSys · ubersys.com.br';
@@ -9,7 +10,7 @@ function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [erro, setErro] = useState('');
+  const [erro, setErro] = useState(() => new URLSearchParams(window.location.search).has('sem-vinculo') ? 'Seu login não tem vínculo ativo com nenhuma empresa. Fale com o administrador.' : '');
   const [carregando, setCarregando] = useState(false);
 
   async function entrar(e: React.FormEvent) {
@@ -50,9 +51,37 @@ function Shell() {
   }, [tema]);
   const [recolhido, setRecolhido] = useState(false);
   const [busca, setBusca] = useState('');
+  const [vinculo, setVinculo] = useState<Vinculo | null>(null);
+  const [carregandoSessao, setCarregandoSessao] = useState(supabaseConfigured);
   const navigate = useNavigate();
-  const grupos = [...new Set(MODULOS.map((m) => m.grupo))];
-  const visiveis = MODULOS.filter((m) => m.nome.toLowerCase().includes(busca.toLowerCase()));
+
+  useEffect(() => {
+    if (!supabase) return;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user;
+      if (!user) { navigate('/login'); return; }
+      if (user.user_metadata?.trocar_senha) { navigate('/trocar-senha'); return; }
+      try {
+        const vinculos = await carregarVinculos(user.id);
+        if (vinculos.length === 0) {
+          await supabase.auth.signOut();
+          navigate('/login?sem-vinculo=1');
+          return;
+        }
+        setVinculo(vinculos[0]);
+      } catch {
+        navigate('/login');
+        return;
+      }
+      setCarregandoSessao(false);
+    })();
+  }, [navigate]);
+
+  const perfil: Perfil | null = vinculo?.perfil ?? null;
+  const permitidos = perfil ? MODULOS.filter((m) => m.perfis.includes(perfil)) : MODULOS;
+  const grupos = [...new Set(permitidos.map((m) => m.grupo))];
+  const visiveis = permitidos.filter((m) => m.nome.toLowerCase().includes(busca.toLowerCase()));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -63,6 +92,14 @@ function Shell() {
   }, []);
 
   async function sair() { await supabase?.auth.signOut(); navigate('/login'); }
+
+  if (carregandoSessao) {
+    return <main className="login-wrap"><div className="login-card">
+      <img src="/sigo-logo.svg" alt="SIGO" className="login-logo" />
+      <p className="sub">Carregando sua sessão…</p>
+      <footer>{COPYRIGHT}</footer>
+    </div></main>;
+  }
 
   return (
     <div className={`shell ${recolhido ? 'recolhido' : ''}`}>
@@ -90,14 +127,14 @@ function Shell() {
       <section className="conteudo">
         <header>
           <button onClick={() => setRecolhido((v) => !v)} title="Recolher/expandir menu (Ctrl+B)">☰</button>
-          <span className="empresa-pill">SIGO WEB — Homologação</span>
+          <span className="empresa-pill">{vinculo ? `${vinculo.empresaNome}${vinculo.unidadeNome ? ` · ${vinculo.unidadeNome}` : ''}` : 'SIGO WEB — Homologação'}</span>
           <span className="homolog">HOMOLOGAÇÃO</span>
           <span className="usuario-box">
             <span className="build">build {__BUILD_STAMP__}</span>
             <button className="btn-tema" onClick={() => setTema(tema === 'escuro' ? 'claro' : 'escuro')}
               title="Alternar tema claro/escuro">{tema === 'escuro' ? '☀ Claro' : '☾ Escuro'}</button>
-            <span className="usuario-pill">Administrador ▾</span>
-            <span className="avatar">A</span>
+            <span className="usuario-pill">{vinculo ? (ROTULO_PERFIL[vinculo.perfil] ?? vinculo.perfil) : 'Administrador'} ▾</span>
+            <span className="avatar">{(ROTULO_PERFIL[vinculo?.perfil ?? 'admin'] ?? 'A').slice(0, 1)}</span>
           </span>
         </header>
         <Routes>
@@ -192,10 +229,41 @@ function Pagina({ titulo, texto }: { titulo: string; texto: string }) {
   );
 }
 
+function TrocarSenha() {
+  const navigate = useNavigate();
+  const [nova, setNova] = useState('');
+  const [confirma, setConfirma] = useState('');
+  const [erro, setErro] = useState(() => new URLSearchParams(window.location.search).has('sem-vinculo') ? 'Seu login não tem vínculo ativo com nenhuma empresa. Fale com o administrador.' : '');
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    if (nova.length < 10) { setErro('A senha precisa de pelo menos 10 caracteres.'); return; }
+    if (nova !== confirma) { setErro('As senhas não conferem.'); return; }
+    if (!supabase) return;
+    const { error } = await supabase.auth.updateUser({ password: nova, data: { trocar_senha: false } });
+    if (error) { setErro('Não foi possível trocar a senha. Tente novamente.'); return; }
+    navigate('/');
+  }
+  return (
+    <main className="login-wrap">
+      <form className="login-card" onSubmit={salvar}>
+        <img src="/sigo-logo.svg" alt="SIGO" className="login-logo" />
+        <h1>SIGO</h1>
+        <p className="sub">Primeiro acesso: defina sua nova senha.</p>
+        <label>Nova senha<input type="password" required value={nova} onChange={(e) => setNova(e.target.value)} autoComplete="new-password" /></label>
+        <label>Confirmar senha<input type="password" required value={confirma} onChange={(e) => setConfirma(e.target.value)} autoComplete="new-password" /></label>
+        {erro && <p className="erro">{erro}</p>}
+        <button className="btn-entrar">Salvar e entrar</button>
+        <footer>{COPYRIGHT}<br /><span className="build">build {__BUILD_STAMP__}</span></footer>
+      </form>
+    </main>
+  );
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/trocar-senha" element={<TrocarSenha />} />
       <Route path="/*" element={<Shell />} />
     </Routes>
   );
