@@ -56,6 +56,8 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     comissao_valor: '', banco: '', agencia: '', conta: '' });
   const [qtdDependentes, setQtdDependentes] = useState(0);
   const [acesso, setAcesso] = useState<{ email: string; ativo: boolean } | null>(null);
+  const [atendido, setAtendido] = useState({ suportes: [] as string[], diagnostico: '', responsavel: '' });
+  const [buscaResp, setBuscaResp] = useState<{ id: string; nome: string }[]>([]);
 
   useEffect(() => {
     if (!supabase || !vinculo) return;
@@ -89,6 +91,12 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     ]);
     setQtdDependentes(qtdDep ?? 0);
     setAcesso(vinc ? { email: p.email ?? '—', ativo: vinc.ativo } : null);
+    const { data: at } = await supabase!.from('atendidos').select('*')
+      .eq('pessoa_id', p.id).maybeSingle();
+    if (at) setAtendido({
+      suportes: at.tipos_suporte ?? at.suportes ?? [],
+      diagnostico: at.diagnostico ?? '', responsavel: at.responsavel ?? '',
+    });
     if (f) setFunc({
       cargo: f.cargo ?? '', vinculo: f.tipo_contrato ?? 'CLT',
       admissao: f.admissao ?? '', jornada: String(f.jornada ?? '44'),
@@ -151,13 +159,28 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       };
       const conhecido = { cargo: completo.cargo, tipo_contrato: completo.tipo_contrato,
         admissao: completo.admissao, jornada: completo.jornada, salario: completo.salario };
-      const { data: existeF } = await supabase.from('funcionarios')
+      const { data: existeF } = await supabase!.from('funcionarios')
         .select('pessoa_id').eq('pessoa_id', editando.id).maybeSingle();
       const gravar = async (corpo: Record<string, unknown>) => existeF
-        ? supabase.from('funcionarios').update(corpo).eq('pessoa_id', editando.id)
-        : supabase.from('funcionarios').insert({ pessoa_id: editando.id, ...corpo });
+        ? supabase!.from('funcionarios').update(corpo).eq('pessoa_id', editando.id)
+        : supabase!.from('funcionarios').insert({ pessoa_id: editando.id, ...corpo });
       const r1 = await gravar(completo);
       if (r1.error) await gravar(conhecido);
+    }
+    if (tiposSel.includes('atendido')) {
+      const completoA: Record<string, unknown> = {
+        diagnostico: atendido.diagnostico || null,
+        responsavel: atendido.responsavel || null,
+        tipos_suporte: atendido.suportes,
+      };
+      const conhecidoA = { diagnostico: completoA.diagnostico, responsavel: completoA.responsavel };
+      const { data: existeA } = await supabase!.from('atendidos')
+        .select('pessoa_id').eq('pessoa_id', editando.id).maybeSingle();
+      const gravarA = async (corpo: Record<string, unknown>) => existeA
+        ? supabase!.from('atendidos').update(corpo).eq('pessoa_id', editando.id)
+        : supabase!.from('atendidos').insert({ pessoa_id: editando.id, ...corpo });
+      const rA = await gravarA(completoA);
+      if (rA.error) await gravarA(conhecidoA);
     }
     for (const f of FINALIDADES_LGPD) {
       if (Boolean(consent[f]) !== Boolean(consentOriginal[f])) {
@@ -477,6 +500,42 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                   {subAbaFunc === 'historico' && (
                     <p className="subtitulo">Histórico do funcionário entra com a auditoria.</p>
                   )}
+                </>
+              ) : abaTipo === 'atendido' ? (
+                <>
+                  <label style={{ display: 'grid', gap: 10, fontWeight: 600 }}>Tipos de suporte
+                    <span className="chips">
+                      {['Psicológico', 'Ocupacional', 'Alimentar', 'Farmacêutico'].map((t) => {
+                        const ativo = atendido.suportes.includes(t);
+                        return (
+                          <button key={t} className={ativo ? 'chip ativo' : 'chip'}
+                            onClick={() => setAtendido({ ...atendido,
+                              suportes: ativo ? atendido.suportes.filter((x) => x !== t)
+                                : [...atendido.suportes, t] })}>{ativo ? '✓ ' : '○ '}{t}</button>
+                        );
+                      })}
+                    </span></label>
+                  <div className="campos" style={{ gridTemplateColumns: '1fr' }}>
+                    <label>Diagnóstico resumido
+                      <textarea rows={4} value={atendido.diagnostico}
+                        onChange={(e) => setAtendido({ ...atendido, diagnostico: e.target.value })} /></label>
+                    <label>Responsável legal
+                      <input value={atendido.responsavel} placeholder="Buscar pessoa cadastrada…"
+                        list="resp-opcoes"
+                        onChange={async (e) => {
+                          const v = e.target.value;
+                          setAtendido({ ...atendido, responsavel: v });
+                          if (supabase && vinculo && v.trim().length >= 2) {
+                            const { data } = await supabase.from('pessoas')
+                              .select('id,nome').eq('empresa_id', vinculo.empresaId)
+                              .ilike('nome', `%${v.trim()}%`).limit(8);
+                            setBuscaResp(data ?? []);
+                          }
+                        }} /></label>
+                    <datalist id="resp-opcoes">
+                      {buscaResp.map((r) => <option key={r.id} value={r.nome} />)}
+                    </datalist>
+                  </div>
                 </>
               ) : (
                 <p className="subtitulo">Detalhes de {ROTULO[abaTipo] ?? abaTipo} entram na paridade deste tipo.</p>
