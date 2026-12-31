@@ -50,6 +50,12 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
   const [consent, setConsent] = useState<Record<string, boolean>>({});
   const [consentOriginal, setConsentOriginal] = useState<Record<string, boolean>>({});
   const [consentData, setConsentData] = useState('');
+  const [subAbaFunc, setSubAbaFunc] = useState('dados');
+  const [func, setFunc] = useState({ cargo: '', vinculo: 'CLT', admissao: '', jornada: '44',
+    pis: '', ctps: '', salario: '', salario_familia: '', comissao_tipo: 'percentual',
+    comissao_valor: '', banco: '', agencia: '', conta: '' });
+  const [qtdDependentes, setQtdDependentes] = useState(0);
+  const [acesso, setAcesso] = useState<{ email: string; ativo: boolean } | null>(null);
 
   useEffect(() => {
     if (!supabase || !vinculo) return;
@@ -75,6 +81,24 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       supabase.from('consentimentos').select('finalidade,concedido,registrado_em')
         .eq('pessoa_id', p.id).order('registrado_em', { ascending: false }).limit(200),
     ]);
+    const [{ data: f }, { count: qtdDep }, { data: vinc }] = await Promise.all([
+      supabase!.from('funcionarios').select('*').eq('pessoa_id', p.id).maybeSingle(),
+      supabase!.from('funcionario_dependentes').select('id', { count: 'exact', head: true })
+        .eq('funcionario_id', p.id),
+      supabase!.from('usuarios_empresas').select('ativo').eq('pessoa_id', p.id).maybeSingle(),
+    ]);
+    setQtdDependentes(qtdDep ?? 0);
+    setAcesso(vinc ? { email: p.email ?? '—', ativo: vinc.ativo } : null);
+    if (f) setFunc({
+      cargo: f.cargo ?? '', vinculo: f.tipo_contrato ?? 'CLT',
+      admissao: f.admissao ?? '', jornada: String(f.jornada ?? '44'),
+      pis: f.pis ?? '', ctps: f.ctps ?? '',
+      salario: f.salario != null ? String(f.salario) : '',
+      salario_familia: f.salario_familia != null ? String(f.salario_familia) : '',
+      comissao_tipo: f.comissao_tipo ?? 'percentual',
+      comissao_valor: f.comissao_valor != null ? String(f.comissao_valor) : '',
+      banco: f.banco ?? '', agencia: f.agencia ?? '', conta: f.conta ?? '',
+    });
     setDoador({ status: 'novo', aceita_contato: doa?.aceita_contato ?? true });
     const mapa: Record<string, boolean> = {}; let dataUlt = '';
     for (const c of cons ?? []) {
@@ -114,6 +138,26 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         .update({ aceita_contato: doador.aceita_contato }).eq('pessoa_id', editando.id);
       else await supabase.from('doadores')
         .insert({ pessoa_id: editando.id, aceita_contato: doador.aceita_contato });
+    }
+    if (tiposSel.includes('funcionario')) {
+      const num = (v: string) => v.trim() === '' ? null : Number(v.replace(',', '.'));
+      const completo: Record<string, unknown> = {
+        cargo: func.cargo || null, tipo_contrato: func.vinculo,
+        admissao: func.admissao || null, jornada: num(func.jornada),
+        salario: num(func.salario), pis: func.pis || null, ctps: func.ctps || null,
+        salario_familia: num(func.salario_familia),
+        comissao_tipo: func.comissao_tipo, comissao_valor: num(func.comissao_valor),
+        banco: func.banco || null, agencia: func.agencia || null, conta: func.conta || null,
+      };
+      const conhecido = { cargo: completo.cargo, tipo_contrato: completo.tipo_contrato,
+        admissao: completo.admissao, jornada: completo.jornada, salario: completo.salario };
+      const { data: existeF } = await supabase.from('funcionarios')
+        .select('pessoa_id').eq('pessoa_id', editando.id).maybeSingle();
+      const gravar = async (corpo: Record<string, unknown>) => existeF
+        ? supabase.from('funcionarios').update(corpo).eq('pessoa_id', editando.id)
+        : supabase.from('funcionarios').insert({ pessoa_id: editando.id, ...corpo });
+      const r1 = await gravar(completo);
+      if (r1.error) await gravar(conhecido);
     }
     for (const f of FINALIDADES_LGPD) {
       if (Boolean(consent[f]) !== Boolean(consentOriginal[f])) {
@@ -352,6 +396,87 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                     ))}
                     {consentData && <div className="ajuda">Registrado em {consentData}</div>}
                   </div>
+                </>
+              ) : abaTipo === 'funcionario' ? (
+                <>
+                  <div className="resumo-func">
+                    <div><span className="ajuda">VÍNCULO</span><b>{nomeExibicao(editando)}</b>
+                      <span className="ajuda">Também: {tiposSel.filter((t) => t !== 'funcionario')
+                        .map((t) => (ROTULO[t] ?? t).toLowerCase()).join(', ') || '—'}</span></div>
+                    <div><span className="ajuda">CARGO</span><b>{func.cargo || 'Não informado'}</b>
+                      <span className="ajuda">Vínculo {func.vinculo}</span></div>
+                    <div><span className="ajuda">DEPENDENTES</span><b>{qtdDependentes}</b>
+                      <span className="ajuda">{qtdDependentes ? 'cadastrados' : 'Nenhum cadastrado'}</span></div>
+                    <div><span className="ajuda">USUÁRIO DE ACESSO</span>
+                      {acesso ? <><b>{acesso.ativo ? 'Ativo' : 'Bloqueado'}</b>
+                        <span className="ajuda">{acesso.email}</span></>
+                        : <b>Sem acesso</b>}</div>
+                  </div>
+                  <div className="abas">
+                    {[['dados', 'Dados trabalhistas'], ['dependentes', 'Dependentes'],
+                      ['acesso', 'Usuário de acesso'], ['historico', 'Histórico']].map(([k, v]) => (
+                      <button key={k} className={subAbaFunc === k ? 'aba ativa' : 'aba'}
+                        onClick={() => setSubAbaFunc(k)}>{v}</button>
+                    ))}
+                  </div>
+                  {subAbaFunc === 'dados' && (
+                    <>
+                      <div className="campos">
+                        <label>Cargo<input value={func.cargo}
+                          onChange={(e) => setFunc({ ...func, cargo: e.target.value })} /></label>
+                        <label>Vínculo
+                          <select value={func.vinculo}
+                            onChange={(e) => setFunc({ ...func, vinculo: e.target.value })}>
+                            {['CLT', 'PJ', 'Autônomo', 'Estágio', 'Voluntário', 'Temporário']
+                              .map((v) => <option key={v}>{v}</option>)}
+                          </select></label>
+                        <label>Data de admissão<input type="date" value={func.admissao}
+                          onChange={(e) => setFunc({ ...func, admissao: e.target.value })} /></label>
+                        <label>Jornada semanal (h)<input value={func.jornada}
+                          onChange={(e) => setFunc({ ...func, jornada: e.target.value })} /></label>
+                        <label>PIS<input value={func.pis}
+                          onChange={(e) => setFunc({ ...func, pis: e.target.value })} /></label>
+                        <label>CTPS (número/série)<input value={func.ctps} placeholder="000000 / 000-SP"
+                          onChange={(e) => setFunc({ ...func, ctps: e.target.value })} /></label>
+                        <label>Salário<input value={func.salario} placeholder="R$ 0,00"
+                          onChange={(e) => setFunc({ ...func, salario: e.target.value })} /></label>
+                        <label>Salário família<input value={func.salario_familia} placeholder="R$ 0,00"
+                          onChange={(e) => setFunc({ ...func, salario_familia: e.target.value })} /></label>
+                      </div>
+                      <label style={{ display: 'grid', gap: 8, fontWeight: 600, marginTop: 14 }}>Comissão
+                        <span style={{ display: 'flex', gap: 16, alignItems: 'center', fontWeight: 400 }}>
+                          <label style={{ display: 'flex', gap: 6 }}>
+                            <input type="radio" checked={func.comissao_tipo === 'fixo'}
+                              onChange={() => setFunc({ ...func, comissao_tipo: 'fixo' })} /> Valor fixo</label>
+                          <label style={{ display: 'flex', gap: 6 }}>
+                            <input type="radio" checked={func.comissao_tipo === 'percentual'}
+                              onChange={() => setFunc({ ...func, comissao_tipo: 'percentual' })} /> Percentual</label>
+                          <input style={{ width: 120 }} value={func.comissao_valor}
+                            placeholder={func.comissao_tipo === 'percentual' ? '%' : 'R$'}
+                            onChange={(e) => setFunc({ ...func, comissao_valor: e.target.value })} />
+                        </span></label>
+                      <div className="grafico-titulo" style={{ marginTop: 18 }}>Dados bancários</div>
+                      <div className="campos" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+                        <label>Banco<input value={func.banco} placeholder="341 — Itaú"
+                          onChange={(e) => setFunc({ ...func, banco: e.target.value })} /></label>
+                        <label>Agência<input value={func.agencia}
+                          onChange={(e) => setFunc({ ...func, agencia: e.target.value })} /></label>
+                        <label>Conta<input value={func.conta}
+                          onChange={(e) => setFunc({ ...func, conta: e.target.value })} /></label>
+                      </div>
+                    </>
+                  )}
+                  {subAbaFunc === 'dependentes' && (
+                    <p className="subtitulo">{qtdDependentes} dependente(s) cadastrado(s). A grade de dependentes entra na próxima etapa desta aba.</p>
+                  )}
+                  {subAbaFunc === 'acesso' && (
+                    <p className="subtitulo">{acesso
+                      ? `Acesso ${acesso.ativo ? 'ativo' : 'bloqueado'} — ${acesso.email}. Gerencie em Usuários.`
+                      : 'Sem usuário de acesso vinculado. Criar login entra na etapa de Usuários.'}</p>
+                  )}
+                  {subAbaFunc === 'historico' && (
+                    <p className="subtitulo">Histórico do funcionário entra com a auditoria.</p>
+                  )}
                 </>
               ) : (
                 <p className="subtitulo">Detalhes de {ROTULO[abaTipo] ?? abaTipo} entram na paridade deste tipo.</p>
