@@ -51,13 +51,15 @@ export default function Recebidas({ vinculo }: { vinculo: Vinculo | null }) {
   return (
     <main className="pagina">
       <h2>Recebidas</h2>
-      <p className="subtitulo">{aba === 'pago' ? 'Doações recebidas' : 'Promessas aguardando recebimento'}
+      <p className="subtitulo">{aba === 'pago'
+        ? 'Doações recebidas — nascem do resultado da coleta'
+        : 'Promessas aguardando a coleta'}
         {' '}· {visiveis.length} registro(s) · total {brl(total)}</p>
       <div className="abas">
         <button className={aba === 'pago' ? 'aba ativa' : 'aba'}
           onClick={() => setAba('pago')}>Recebidas</button>
         <button className={aba === 'aberto' ? 'aba ativa' : 'aba'}
-          onClick={() => setAba('aberto')}>A receber (conciliar)</button>
+          onClick={() => setAba('aberto')}>A receber (via coleta)</button>
       </div>
       <div className="painel">
         <input className="busca-grande" placeholder="Buscar por doador…"
@@ -79,11 +81,7 @@ export default function Recebidas({ vinculo }: { vinculo: Vinculo | null }) {
                     : (d.vencimento
                       ? new Date(`${d.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : '—')}</td>
                   <td><span className="selo-status">{d.status}</span></td>
-                  <td className="acoes">
-                    {aba === 'aberto' && (
-                      <button title="Confirmar recebimento" onClick={() => baixar(d)}>✓</button>
-                    )}
-                  </td>
+                  <td className="acoes"></td>
                 </tr>
               ))}
               {visiveis.length === 0 &&
