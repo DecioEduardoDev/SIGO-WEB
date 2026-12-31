@@ -68,7 +68,17 @@ function Login() {
         redirect_to: `${window.location.origin}/trocar-senha` },
     });
     setCarregando(false);
-    if (error || !data?.ok) { setErro(`Não foi possível enviar: ${data?.erro ?? error?.message ?? 'tente novamente'}`); return; }
+    if (error || !data?.ok) {
+      let detalhe = data?.erro ?? '';
+      if (!detalhe && error) {
+        try {
+          const corpo = await (error as { context?: Response }).context?.json();
+          detalhe = corpo?.erro ?? '';
+        } catch { /* mantém genérico */ }
+      }
+      setErro(`Não foi possível enviar: ${detalhe || error?.message || 'tente novamente'}`);
+      return;
+    }
     setAviso('Se este login existir, o link de redefinição será enviado para o e-mail do cadastro da pessoa. Confira a caixa de entrada e o spam.');
   }
 
