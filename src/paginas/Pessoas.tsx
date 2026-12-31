@@ -59,6 +59,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
   const [atendido, setAtendido] = useState({ suportes: [] as string[], diagnostico: '', responsavel: '' });
   const [buscaResp, setBuscaResp] = useState<{ id: string; nome: string }[]>([]);
   const [voluntario, setVoluntario] = useState({ area: '', dias: [] as string[], de: '', ate: '' });
+  const [prestador, setPrestador] = useState({ tipo: 'prestador', especialidade: '' });
 
   useEffect(() => {
     if (!supabase || !vinculo) return;
@@ -109,6 +110,9 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         de: horas?.[1] ?? '', ate: horas?.[2] ?? '',
       });
     }
+    const { data: pr } = await supabase!.from('prestadores_fornecedores').select('*')
+      .eq('pessoa_id', p.id).maybeSingle();
+    if (pr) setPrestador({ tipo: pr.tipo ?? 'prestador', especialidade: pr.especialidade ?? '' });
     if (f) setFunc({
       cargo: f.cargo ?? '', vinculo: f.tipo_contrato ?? 'CLT',
       admissao: f.admissao ?? '', jornada: String(f.jornada ?? '44'),
@@ -203,6 +207,17 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         .select('pessoa_id').eq('pessoa_id', editando.id).maybeSingle();
       if (existeV) await supabase!.from('voluntarios').update(corpoV).eq('pessoa_id', editando.id);
       else await supabase!.from('voluntarios').insert({ pessoa_id: editando.id, ...corpoV });
+    }
+    if (tiposSel.includes('prestador_fornecedor')) {
+      const completoP: Record<string, unknown> = {
+        tipo: prestador.tipo, especialidade: prestador.especialidade || null };
+      const { data: existeP } = await supabase!.from('prestadores_fornecedores')
+        .select('pessoa_id').eq('pessoa_id', editando.id).maybeSingle();
+      const gravarP = async (corpo: Record<string, unknown>) => existeP
+        ? supabase!.from('prestadores_fornecedores').update(corpo).eq('pessoa_id', editando.id)
+        : supabase!.from('prestadores_fornecedores').insert({ pessoa_id: editando.id, ...corpo });
+      const rP = await gravarP(completoP);
+      if (rP.error) await gravarP({ tipo: prestador.tipo });
     }
     for (const f of FINALIDADES_LGPD) {
       if (Boolean(consent[f]) !== Boolean(consentOriginal[f])) {
@@ -583,6 +598,20 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                       <input type="time" value={voluntario.ate} style={{ width: 140 }}
                         onChange={(e) => setVoluntario({ ...voluntario, ate: e.target.value })} />
                     </span></label>
+                </>
+              ) : abaTipo === 'prestador_fornecedor' ? (
+                <>
+                  <span style={{ display: 'flex', gap: 20 }}>
+                    {[['prestador', 'Prestador'], ['fornecedor', 'Fornecedor']].map(([k, v]) => (
+                      <label key={k} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <input type="radio" checked={prestador.tipo === k}
+                          onChange={() => setPrestador({ ...prestador, tipo: k })} /> {v}</label>
+                    ))}
+                  </span>
+                  <div className="campos" style={{ gridTemplateColumns: '1fr' }}>
+                    <label>Especialidade<input value={prestador.especialidade}
+                      onChange={(e) => setPrestador({ ...prestador, especialidade: e.target.value })} /></label>
+                  </div>
                 </>
               ) : (
                 <p className="subtitulo">Detalhes de {ROTULO[abaTipo] ?? abaTipo} entram na paridade deste tipo.</p>
