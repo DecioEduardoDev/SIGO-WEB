@@ -283,6 +283,12 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
             coleta_canceladas_qtd: noPeriodo.filter((c) =>
               c.status === 'cancelado').length,
             coleta_valor_coletado: coletadas.reduce((s, c) => s + Number(c.valor), 0),
+            conversao_percentual: (() => {
+              const resolvidas = noPeriodo.filter((c) =>
+                ['coletado', 'nao_encontrado', 'recusado'].includes(c.status)).length;
+              return resolvidas ? coletadas.length / resolvidas * 100 : 0;
+            })(),
+            telemarketing_contatos: noPeriodo.length,
           });
         } else {
           const { data: promessas, error } = await supabase!.from('doacoes')
@@ -343,7 +349,7 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
       : { rotulo: 'Medicamentos distribuídos', icone: '♡', valor: d ? num(v('medicamentos_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_farmacia_qtd'))} alertas` : '' },
     { rotulo: 'Bens distribuídos', icone: '▣', valor: d ? num(v('bens_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_estoque_qtd'))} alertas de estoque` : '' },
     { rotulo: 'Comissões pagas', icone: '%', valor: d ? brl(v('comissoes_pagas_valor')) : '—', delta: d ? `${num(v('comissoes_pagas_qtd'))} fechamentos` : '' },
-    { rotulo: 'Conversão telemarketing', icone: '%', valor: d ? `${v('conversao_percentual').toFixed(1).replace('.', ',')}%` : '—', delta: d ? `${num(v('telemarketing_contatos'))} contatos` : '' },
+    { rotulo: vinculo?.perfil === 'coletor' ? 'Promessas recebidas' : 'Conversão telemarketing', icone: '%', valor: d ? `${v('conversao_percentual').toFixed(1).replace('.', ',')}%` : '—', delta: d ? `${num(v('telemarketing_contatos'))} ${vinculo?.perfil === 'coletor' ? 'coletas no período' : 'contatos'}` : '' },
   ];
   const max = Math.max(1, ...serie.map((p) => p.valor));
   const pontos = serie.map((p, i) => `${(i / Math.max(1, serie.length - 1)) * 560 + 20},${170 - (p.valor / max) * 140}`).join(' ');
