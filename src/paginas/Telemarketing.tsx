@@ -210,14 +210,41 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
       const valor = moedaParaNumero(resultado.valor);
       if (!valor || valor <= 0) { setErro('Informe o valor da promessa.'); return; }
       const { data: sess } = await supabase.auth.getSession();
-      const { error } = await supabase.from('doacoes').insert({
+      const { data: promessa, error } = await supabase.from('doacoes').insert({
         empresa_id: vinculo.empresaId, doador_pessoa_id: ligacao.pessoa_id,
         operador_user_id: sess.session?.user.id ?? null,
         valor, forma: resultado.forma, origem: 'telemarketing',
         status: 'aberto', vencimento: resultado.vencimento || null,
         setor_id: loteSel?.setor_id ?? null,
-      });
-      if (error) { setErro(`Promessa não gravada: ${error.message}`); return; }
+      }).select('id,setor_id').single();
+      if (error || !promessa) { setErro(`Promessa não gravada: ${error?.message}`); return; }
+      // Atribuição automática por setor: coleta cai para o
+      // coletor responsável pelo setor do doador/lote.
+      let setorId = promessa.setor_id;
+      if (!setorId) {
+        const { data: pessoa } = await supabase.from('pessoas')
+          .select('setor_id').eq('id', ligacao.pessoa_id).maybeSingle();
+        setorId = pessoa?.setor_id ?? null;
+      }
+      if (setorId) {
+        const { data: setor } = await supabase.from('setores')
+          .select('coletor_pessoa_id').eq('id', setorId).maybeSingle();
+        if (setor?.coletor_pessoa_id) {
+          const { data: vinc } = await supabase.from('usuarios_empresas')
+            .select('user_id').eq('empresa_id', vinculo.empresaId)
+            .eq('pessoa_id', setor.coletor_pessoa_id).eq('ativo', true)
+            .maybeSingle();
+          if (vinc?.user_id) {
+            await supabase.from('coletas').insert({
+              empresa_id: vinculo.empresaId, doacao_id: promessa.id,
+              doador_pessoa_id: ligacao.pessoa_id,
+              coletor_user_id: vinc.user_id, setor_id: setorId,
+              valor, forma: resultado.forma, status: 'pendente',
+              agendada_para: resultado.vencimento || null,
+            });
+          }
+        }
+      }
     }
     const { error } = await supabase.from('lotes_telemarketing_itens').update({
       // Não efetivada: volta à disponibilidade (pendente, sem
