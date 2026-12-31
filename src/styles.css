@@ -1,37 +1,126 @@
-* { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #17233b; background: #f4f6fb; }
-button { cursor: pointer; }
-.login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
-.login-card { background: #fff; border-radius: 16px; padding: 28px; width: min(380px, 100%); box-shadow: 0 12px 40px rgba(23,35,59,.14); display: grid; gap: 12px; }
-.login-logo { width: 84px; height: 84px; object-fit: contain; margin: 0 auto; }
-.login-card h1 { margin: 0; text-align: center; letter-spacing: .12em; }
-.login-card .sub { margin: 0; text-align: center; color: #5b6b8c; }
-.login-card label { display: grid; gap: 6px; font-size: 14px; }
-.login-card input, .busca { padding: 10px 12px; border: 1px solid #c9d3e6; border-radius: 10px; font-size: 15px; width: 100%; }
-.login-card button[type="submit"], .login-card > button { background: #14532d; color: #fff; border: 0; border-radius: 10px; padding: 12px; font-size: 16px; }
-.aviso { background: #fff7e0; border: 1px solid #ecd27a; padding: 10px; border-radius: 10px; margin: 0; font-size: 14px; }
-.erro { color: #b42318; margin: 0; }
-.login-card footer, .rodape { text-align: center; color: #5b6b8c; font-size: 13px; }
-.build { font-size: 12px; color: #8593b3; }
+/* Tema CaringCompass original (Lovable), lido de src/styles.css do
+   repositório caring-compass-289ba2ef: Inter, sidebar branca,
+   primary teal (cuidado/saúde/confiança), accent rose acolhedor,
+   radius 0.75rem, sombras suaves. Nome/marca: SIGO. */
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.985 0.005 220);
+  --foreground: oklch(0.22 0.04 235);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.52 0.11 195);
+  --primary-foreground: oklch(0.99 0.005 220);
+  --primary-soft: oklch(0.94 0.03 195);
+  --secondary: oklch(0.955 0.015 220);
+  --muted: oklch(0.965 0.01 220);
+  --muted-foreground: oklch(0.5 0.03 235);
+  --accent: oklch(0.94 0.05 25);
+  --accent-foreground: oklch(0.38 0.14 25);
+  --destructive: oklch(0.6 0.22 25);
+  --success: oklch(0.62 0.14 155);
+  --warning: oklch(0.78 0.15 75);
+  --border: oklch(0.92 0.01 220);
+  --sidebar: oklch(0.99 0.005 220);
+  --sidebar-foreground: oklch(0.28 0.04 235);
+  --sidebar-accent: oklch(0.955 0.02 195);
+  --sidebar-accent-foreground: oklch(0.32 0.08 200);
+  --shadow-soft: 0 1px 2px oklch(0.2 0.04 220 / 0.04), 0 4px 12px oklch(0.2 0.04 220 / 0.06);
+  --shadow-elevated: 0 6px 24px -8px oklch(0.35 0.12 200 / 0.18);
+}
+* { box-sizing: border-box; border-color: var(--border); }
+body { margin: 0; font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  color: var(--foreground); background: var(--background); font-size: 14px;
+  -webkit-font-smoothing: antialiased; }
+button { cursor: pointer; font-family: inherit; }
+
+/* Login */
+.login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px;
+  background: linear-gradient(160deg, var(--primary-soft), var(--background) 55%, var(--accent)); }
+.login-card { background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) + 8px);
+  padding: 30px; width: min(380px, 100%); box-shadow: var(--shadow-elevated); display: grid; gap: 12px; }
+.login-logo { width: 76px; height: 76px; object-fit: contain; margin: 0 auto; }
+.login-card h1 { margin: 0; text-align: center; letter-spacing: .1em; }
+.login-card .sub { margin: 0; text-align: center; color: var(--muted-foreground); }
+.login-card label { display: grid; gap: 6px; font-weight: 500; }
+.login-card input, .busca { padding: 9px 12px; border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 4px); font-size: 14px; width: 100%; font-family: inherit; background: var(--card); }
+.login-card input:focus, .busca:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+.btn-entrar { background: var(--primary); color: var(--primary-foreground); border: 0;
+  border-radius: calc(var(--radius) - 4px); padding: 11px; font-size: 15px; font-weight: 600; }
+.btn-entrar:hover { filter: brightness(1.1); }
+.aviso { background: oklch(0.96 0.05 85); border: 1px solid oklch(0.88 0.08 85);
+  padding: 10px; border-radius: var(--radius); margin: 0; }
+.erro { color: var(--destructive); margin: 0; }
+.login-card footer, .rodape { text-align: center; color: var(--muted-foreground); font-size: 12px; }
+.build { font-size: 11px; opacity: .75; }
+
+/* Shell — sidebar branca estilo CaringCompass */
 .shell { display: flex; min-height: 100vh; }
-.shell aside { width: 248px; background: #10233f; color: #e8eefb; display: flex; flex-direction: column; padding: 14px; gap: 12px; }
+.shell aside { width: 256px; background: var(--sidebar); color: var(--sidebar-foreground);
+  border-right: 1px solid var(--border); display: flex; flex-direction: column;
+  padding: 16px 12px; gap: 12px; flex-shrink: 0; }
 .shell.recolhido aside { width: 72px; }
-.logo-btn { background: none; border: 0; color: inherit; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; letter-spacing: .1em; }
-.logo-btn img { width: 40px; height: 40px; object-fit: contain; }
+.logo-btn { background: none; border: 0; color: var(--foreground); display: flex; align-items: center;
+  gap: 10px; font-size: 19px; font-weight: 700; letter-spacing: .08em; padding: 2px 8px; }
+.logo-btn img { width: 38px; height: 38px; object-fit: contain; }
 .shell nav { flex: 1; overflow-y: auto; display: grid; gap: 2px; align-content: start; }
-.shell nav a { color: #cdd9f2; text-decoration: none; padding: 8px 10px; border-radius: 8px; font-size: 14px; }
-.shell nav a.active, .shell nav a:hover { background: #1d3a66; color: #fff; }
-.grupo { margin: 14px 10px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8fa6cc; }
-.sair { background: #1d3a66; color: #fff; border: 0; border-radius: 10px; padding: 10px; }
-.shell aside footer { font-size: 12px; color: #8fa6cc; text-align: center; }
+.shell nav a { color: var(--sidebar-foreground); text-decoration: none; padding: 8px 12px;
+  border-radius: calc(var(--radius) - 4px); font-weight: 500; }
+.shell nav a:hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+.shell nav a.active { background: var(--primary); color: var(--primary-foreground); font-weight: 600;
+  box-shadow: var(--shadow-soft); }
+.grupo { margin: 16px 12px 4px; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--muted-foreground); font-weight: 600; }
+.sair { background: var(--secondary); color: var(--foreground); border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 4px); padding: 10px; font-weight: 600; }
+.sair:hover { background: var(--accent); color: var(--accent-foreground); }
+.shell aside footer { font-size: 11px; color: var(--muted-foreground); text-align: center; }
+
 .conteudo { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.conteudo header { display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: #fff; border-bottom: 1px solid #dde5f2; }
-.conteudo header button { border: 1px solid #c9d3e6; background: #fff; border-radius: 8px; padding: 6px 10px; }
-.conteudo header .build { margin-left: auto; }
-.pagina { padding: 24px; }
-.rodape { margin-top: auto; padding: 14px; }
+.conteudo > header { display: flex; align-items: center; gap: 14px; padding: 12px 22px;
+  background: var(--card); border-bottom: 1px solid var(--border); }
+.conteudo > header button { border: 1px solid var(--border); background: var(--card);
+  border-radius: calc(var(--radius) - 4px); padding: 6px 10px; }
+.homolog { background: oklch(0.96 0.05 85); border: 1px solid oklch(0.88 0.08 85);
+  color: oklch(0.42 0.1 70); padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.conteudo > header .build { margin-left: auto; color: var(--muted-foreground); }
+.pagina { padding: 26px; max-width: 1240px; width: 100%; margin: 0 auto; }
+.pagina h2 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.pagina .subtitulo { margin: 6px 0 20px; color: var(--muted-foreground); }
+.rodape { margin-top: auto; padding: 12px; }
+
+/* Cartões KPI brancos com acento teal/rose */
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.cartao { background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
+  box-shadow: var(--shadow-soft); padding: 18px; }
+.cartao .valor { font-size: 30px; font-weight: 700; line-height: 1.1; color: var(--foreground); }
+.cartao .rotulo { font-size: 12px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--muted-foreground); margin-top: 4px; }
+.cartao .ponto { width: 10px; height: 10px; border-radius: 999px; margin-bottom: 12px; }
+
+/* Abas e ações suaves */
+.abas { display: inline-flex; gap: 4px; background: var(--muted); border-radius: 999px;
+  padding: 4px; margin-bottom: 16px; }
+.aba { border: 0; background: transparent; color: var(--muted-foreground);
+  border-radius: 999px; padding: 7px 18px; font-weight: 600; }
+.aba.ativa { background: var(--card); color: var(--foreground); box-shadow: var(--shadow-soft); }
+.acoes { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.btn { border-radius: calc(var(--radius) - 4px); padding: 9px 18px; font-weight: 600; border: 1px solid transparent; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-novo { background: var(--primary); color: var(--primary-foreground); }
+.btn-alterar, .btn-atualizar, .btn-fechar { background: var(--card); border-color: var(--border); color: var(--foreground); }
+.btn-gravar { background: var(--success); color: #fff; }
+.btn-excluir { background: var(--destructive); color: #fff; }
+.painel { background: var(--card); border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px); box-shadow: var(--shadow-soft); padding: 20px; }
+table.grade { width: 100%; border-collapse: collapse; }
+table.grade th { text-align: left; color: var(--muted-foreground); font-size: 12px;
+  text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+table.grade td { padding: 9px 10px; border-bottom: 1px solid var(--muted); }
+table.grade tr:hover td { background: var(--primary-soft); }
+
 @media (max-width: 760px) {
   .shell aside { width: 72px; }
   .shell aside .grupo, .shell aside footer, .busca, .logo-btn span { display: none; }
   .shell nav a { font-size: 11px; text-align: center; padding: 8px 2px; }
+  .pagina { padding: 16px; }
 }

@@ -33,7 +33,7 @@ function Login() {
         <label>E-mail<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></label>
         <label>Senha<input type="password" required value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" /></label>
         {erro && <p className="erro">{erro}</p>}
-        <button disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar'}</button>
+        <button className="btn-entrar" disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar'}</button>
         <footer>{COPYRIGHT}<br /><span className="build">build {__BUILD_STAMP__}</span></footer>
       </form>
     </main>
@@ -83,7 +83,7 @@ function Shell() {
       <section className="conteudo">
         <header>
           <button onClick={() => setRecolhido((v) => !v)} title="Recolher/expandir menu (Ctrl+B)">☰</button>
-          <span>Homologação — sem tocar produção</span>
+          <span className="homolog">HOMOLOGAÇÃO</span>
           <span className="build">build {__BUILD_STAMP__}</span>
         </header>
         <Routes>
@@ -99,7 +99,49 @@ function Shell() {
 }
 
 function Pagina({ titulo, texto }: { titulo: string; texto: string }) {
-  return <main className="pagina"><h2>{titulo}</h2><p>{texto}</p></main>;
+  const inicio = titulo === 'Início';
+  const cartoes = [
+    { valor: '—', rotulo: 'Promessas abertas', cor: 'oklch(0.52 0.11 195)' },
+    { valor: '—', rotulo: 'Coletas de hoje', cor: 'oklch(0.62 0.14 155)' },
+    { valor: '—', rotulo: 'Recebidas no mês', cor: 'oklch(0.55 0.15 285)' },
+    { valor: '—', rotulo: 'Pendências', cor: 'oklch(0.68 0.14 25)' },
+  ];
+  return (
+    <main className="pagina">
+      <h2>{titulo}</h2>
+      <p className="subtitulo">{texto}</p>
+      {inicio && (
+        <div className="cartoes">
+          {cartoes.map((c) => (
+            <div key={c.rotulo} className="cartao"><div className="ponto" style={{ background: c.cor }} />
+              <div className="valor">{c.valor}</div>
+              <div className="rotulo">{c.rotulo}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {!inicio && (
+        <>
+          <div className="abas">
+            <button className="aba ativa">Lista</button>
+            <button className="aba">Cadastro</button>
+          </div>
+          <div className="acoes">
+            <button className="btn btn-novo" disabled>Novo</button>
+            <button className="btn btn-alterar" disabled>Alterar</button>
+            <button className="btn btn-gravar" disabled>Gravar</button>
+            <button className="btn btn-atualizar" disabled>Atualizar</button>
+            <button className="btn btn-fechar" disabled>Fechar</button>
+          </div>
+        </>
+      )}
+      <div className="painel">
+        {inicio
+          ? 'Bem-vindo ao SIGO WEB (homologação). Os contadores ligam quando a empresa de teste for criada e o login por perfil entrar, na Fase 1.'
+          : 'Tela em construção na fase indicada no menu. O layout segue o padrão do CaringCompass original: menu branco, teal, cartões suaves e abas em pílula.'}
+      </div>
+    </main>
+  );
 }
 
 export default function App() {
