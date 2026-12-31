@@ -81,9 +81,10 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
     localStorage.setItem(`sigo-rota-${data}`,
       JSON.stringify(nova.map((p) => p.id)));
     // Persiste ordem_rota quando a coluna existir (0034)
-    if (supabase) {
+    const sb = supabase;
+    if (sb) {
       nova.forEach((p, idx) => {
-        supabase.from('coletas').update({ ordem_rota: idx + 1 })
+        sb.from('coletas').update({ ordem_rota: idx + 1 })
           .eq('id', p.id).then(() => undefined);
       });
     }
