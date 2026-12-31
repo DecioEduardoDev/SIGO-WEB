@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { NavLink, Route, Routes, useNavigate, useOutletContext } from 'react-router-dom';
 import { MODULOS, type Perfil } from './lib/modulos';
 import { carregarVinculos, ROTULO_PERFIL, type Vinculo } from './lib/sessao';
 import { supabase, supabaseConfigured } from './lib/supabase';
@@ -138,7 +138,7 @@ function Shell() {
           </span>
         </header>
         <Routes>
-          <Route path="/" element={<Pagina titulo="Visão geral" texto="Indicadores consolidados da associação — entradas, saídas, atendimentos e distribuição." />} />
+          <Route path="/" element={<VisaoGeral />} />
           {MODULOS.filter((m) => m.rota !== '/').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
@@ -146,6 +146,108 @@ function Shell() {
         <footer className="rodape">{COPYRIGHT}</footer>
       </section>
     </div>
+  );
+}
+
+
+type Periodo = 'dia' | 'semana' | 'mes' | 'ano';
+function intervalo(p: Periodo): [string, string] {
+  const hoje = new Date(); const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const ini = new Date(hoje);
+  if (p === 'semana') ini.setDate(hoje.getDate() - 6);
+  if (p === 'mes') ini.setDate(1);
+  if (p === 'ano') { ini.setMonth(0); ini.setDate(1); }
+  return [iso(ini), iso(hoje)];
+}
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const num = (v: number) => Math.round(v).toLocaleString('pt-BR');
+
+function VisaoGeral() {
+  const vinculo = useOutletContext<Vinculo | null>();
+  const [periodo, setPeriodo] = useState<Periodo>('mes');
+  const [d, setD] = useState<Record<string, number> | null>(null);
+  const [serie, setSerie] = useState<{ rotulo: string; valor: number }[]>([]);
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    if (!supabase || !vinculo) return;
+    const [inicio, fim] = intervalo(periodo);
+    supabase.rpc('bi_relatorios', {
+      _empresa_id: vinculo.empresaId, _inicio: inicio, _fim: fim,
+      _unidade_id: vinculo.unidadeId,
+    }).then(({ data, error }) => {
+      if (error) { setErro('Não foi possível carregar os indicadores.'); return; }
+      const obj = (data ?? {}) as { dashboard?: Record<string, number>; serie_mensal?: { rotulo: string; valor: number }[] };
+      setD(obj.dashboard ?? {});
+      setSerie(obj.serie_mensal ?? []);
+    });
+  }, [vinculo, periodo]);
+  const v = (k: string) => Number(d?.[k] ?? 0);
+  const cartoes = [
+    { rotulo: 'Atendimentos', icone: '♡', valor: d ? num(v('atendimentos_qtd')) : '—', delta: d ? `${num(v('agendados_qtd'))} agendados · ${num(v('faltas_qtd'))} faltas` : '' },
+    { rotulo: 'Promessas abertas', icone: '♡', valor: d ? num(v('promessas_abertas_qtd')) : '—', delta: d ? brl(v('promessas_abertas_valor')) : '' },
+    { rotulo: 'Entradas', icone: '↗', valor: d ? brl(v('arrecadacao_valor') + v('recebido_contas_valor')) : '—', delta: d ? `${num(v('arrecadacao_qtd'))} arrecadações` : '' },
+    { rotulo: 'Saídas', icone: '↘', valor: d ? brl(v('saidas_pagas_valor')) : '—', delta: d ? `${num(v('saidas_pagas_qtd'))} pagamentos` : '' },
+    { rotulo: 'Medicamentos distribuídos', icone: '♡', valor: d ? num(v('medicamentos_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_farmacia_qtd'))} alertas` : '' },
+    { rotulo: 'Bens distribuídos', icone: '▣', valor: d ? num(v('bens_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_estoque_qtd'))} alertas de estoque` : '' },
+    { rotulo: 'Comissões pagas', icone: '%', valor: d ? brl(v('comissoes_pagas_valor')) : '—', delta: d ? `${num(v('comissoes_pagas_qtd'))} fechamentos` : '' },
+    { rotulo: 'Conversão telemarketing', icone: '%', valor: d ? `${v('conversao_percentual').toFixed(1).replace('.', ',')}%` : '—', delta: d ? `${num(v('telemarketing_contatos'))} contatos` : '' },
+  ];
+  const max = Math.max(1, ...serie.map((p) => p.valor));
+  const pontos = serie.map((p, i) => `${(i / Math.max(1, serie.length - 1)) * 560 + 20},${170 - (p.valor / max) * 140}`).join(' ');
+  return (
+    <main className="pagina">
+      <div className="visao-topo">
+        <div>
+          <h2>Visão geral</h2>
+          <p className="subtitulo">Indicadores consolidados da associação — entradas, saídas, atendimentos e distribuição.</p>
+        </div>
+        <div className="filtros">
+          <span className="periodo">
+            {(['dia', 'semana', 'mes', 'ano'] as Periodo[]).map((p) => (
+              <button key={p} className={periodo === p ? 'ativo' : ''} onClick={() => setPeriodo(p)}>
+                {p === 'mes' ? 'Mês' : p[0].toUpperCase() + p.slice(1)}
+              </button>
+            ))}
+          </span>
+          <button className="select-falso">Todos os setores ▾</button>
+          <button className="btn-exportar">⇩ Exportar</button>
+        </div>
+      </div>
+      {erro && <p className="erro">{erro}</p>}
+      <div className="cartoes">
+        {cartoes.map((c) => (
+          <div key={c.rotulo} className="cartao">
+            <div className="cab"><div className="rotulo">{c.rotulo}</div><div className="icone">{c.icone}</div></div>
+            <div className="valor">{c.valor}</div>
+            <div className="delta">{c.delta || (vinculo ? 'carregando…' : 'aguardando login')}</div>
+          </div>
+        ))}
+      </div>
+      <div className="graficos">
+        <div className="painel">
+          <div className="grafico-titulo">Entradas × saídas</div>
+          {serie.length > 1 ? (
+            <svg viewBox="0 0 600 200" style={{ width: '100%' }}>
+              <polyline points={pontos} fill="none" stroke="oklch(0.72 0.12 190)" strokeWidth="2.5" />
+              {serie.map((p, i) => (
+                <text key={p.rotulo} x={(i / Math.max(1, serie.length - 1)) * 560 + 20} y="195"
+                  textAnchor="middle" fontSize="11" fill="currentColor" opacity="0.6">{p.rotulo}</text>
+              ))}
+            </svg>
+          ) : <div className="vazio">{vinculo ? 'Sem série no período.' : 'Entre para ver os dados da base.'}</div>}
+        </div>
+        <div className="painel">
+          <div className="grafico-titulo">Coleta no período</div>
+          {d ? (
+            <div className="vazio" style={{ textAlign: 'left', padding: '8px 0' }}>
+              Coletadas: <b>{num(v('coleta_coletadas_qtd'))}</b> · Pendentes: <b>{num(v('coleta_pendentes_qtd'))}</b><br />
+              Não coletadas: <b>{num(v('coleta_nao_coletadas_qtd'))}</b> · Canceladas: <b>{num(v('coleta_canceladas_qtd'))}</b><br />
+              Valor coletado: <b>{brl(v('coleta_valor_coletado'))}</b>
+            </div>
+          ) : <div className="vazio">Aguardando dados.</div>}
+        </div>
+      </div>
+    </main>
   );
 }
 
