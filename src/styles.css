@@ -166,3 +166,24 @@ table.grade tr:hover td { background: var(--primary-soft); }
 :root[data-tema="claro"] .periodo button.ativo { background: var(--card); color: var(--foreground); box-shadow: var(--shadow-soft); }
 .btn-tema { border:1px solid var(--border); background:var(--card); color:var(--foreground);
   border-radius:8px; padding:6px 12px; font-weight:600; }
+
+.abas { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0; }
+.aba { border:1px solid var(--border); background:var(--card); color:var(--muted-foreground);
+  border-radius:999px; padding:7px 16px; font-weight:600; }
+.aba.ativa { background:var(--primary); color:var(--primary-foreground); border-color:transparent; }
+.busca-grande { width:100%; box-sizing:border-box; margin-bottom:14px; }
+.grade-wrap { overflow-x:auto; }
+.grade { width:100%; border-collapse:collapse; font-size:14px; }
+.grade th { text-align:left; color:var(--muted-foreground); font-size:12px;
+  text-transform:uppercase; letter-spacing:.04em; padding:8px 10px; border-bottom:1px solid var(--border); }
+.grade td { padding:9px 10px; border-bottom:1px solid var(--border); }
+.grade tbody tr { cursor:pointer; }
+.grade tbody tr:hover { background:var(--sidebar-accent); }
+.grade tr.selecionada { background:var(--primary-soft); }
+.detalhe { margin-top:16px; }
+.selo { font-size:11px; background:var(--accent); color:var(--accent-foreground);
+  border-radius:999px; padding:2px 10px; vertical-align:middle; }
+.campos { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:14px; }
+.campos label { display:grid; gap:5px; font-size:13px; color:var(--muted-foreground); }
+.campos input { background:var(--muted); color:var(--foreground); border:1px solid var(--border);
+  border-radius:8px; padding:9px 12px; }
