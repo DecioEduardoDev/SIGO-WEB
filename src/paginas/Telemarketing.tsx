@@ -24,6 +24,9 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
   const [resultado, setResultado] = useState({ situacao: 'promessa', valor: '',
     vencimento: '', forma: 'dinheiro', retorno: '', observacao: '' });
   const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
+  const [detalhe, setDetalhe] = useState<{ nome: string; telefone: string;
+    endereco: string; ultimas: { valor: number; status: string;
+    vencimento: string | null }[] } | null>(null);
 
   async function carregarLotes() {
     if (!supabase || !vinculo) return;
@@ -69,6 +72,24 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
       return { ...i, nome: p ? nomeExibicao(p as never) : '(pessoa sem nome)',
         contato: mascaraTelefone(i.telefone ?? p?.celular ?? p?.telefone) };
     }).sort((a, b) => (a.situacao === 'pendente' ? 0 : 1) - (b.situacao === 'pendente' ? 0 : 1)));
+  }
+
+  async function abrirDetalhe(i: Item) {
+    if (!supabase || !vinculo) return;
+    const [{ data: p }, { data: ds }] = await Promise.all([
+      supabase.from('pessoas').select('endereco,celular,telefone,email')
+        .eq('id', i.pessoa_id).maybeSingle(),
+      supabase.from('doacoes').select('valor,status,vencimento,criado_em')
+        .eq('empresa_id', vinculo.empresaId).eq('doador_pessoa_id', i.pessoa_id)
+        .order('criado_em', { ascending: false }).limit(3),
+    ]);
+    const e = (p?.endereco ?? {}) as Record<string, string>;
+    const endereco = [e.logradouro, e.numero, e.complemento, e.bairro,
+      e.cidade && e.uf ? `${e.cidade}/${e.uf}` : e.cidade, e.cep]
+      .filter(Boolean).join(', ') || 'Endereço não cadastrado';
+    setDetalhe({ nome: i.nome,
+      telefone: mascaraTelefone(p?.celular ?? p?.telefone ?? i.telefone),
+      endereco, ultimas: ds ?? [] });
   }
 
   async function criarLote() {
@@ -161,7 +182,7 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
       <div className="visao-topo">
         <div><h2>{loteSel.nome}</h2>
           <p className="subtitulo">Fila de ligações · {itens.length} contato(s)</p></div>
-        <button className="btn-exportar" onClick={() => setLoteSel(null)}>← Lotes</button>
+        <button className="btn-salvar" onClick={() => setLoteSel(null)}>← Voltar aos lotes</button>
       </div>
       {erro && <p className="erro">{erro}</p>}
       {msg && <p className="delta">{msg}</p>}
@@ -172,7 +193,9 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
             <tbody>
               {itens.map((i) => (
                 <tr key={i.id}>
-                  <td><b>{i.nome}</b></td><td>{i.contato}</td>
+                  <td><button className="link-senha" style={{ padding: 0 }}
+                    onClick={() => abrirDetalhe(i)}><b>{i.nome}</b></button></td>
+                  <td>{i.contato}</td>
                   <td><span className="selo-status">{i.situacao.replace('_', ' ')}</span></td>
                   <td>{i.tentativas}</td>
                   <td>{i.retorno_em ? new Date(i.retorno_em).toLocaleString('pt-BR') : '—'}</td>
@@ -191,6 +214,38 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
           </table>
         </div>
       </div>
+      {detalhe && (
+        <div className="modal-fundo" onClick={() => setDetalhe(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="grafico-titulo">{detalhe.nome} <span className="selo">somente leitura</span>
+              <button className="modal-fechar" onClick={() => setDetalhe(null)}>✕</button></div>
+            <div className="campos" style={{ gridTemplateColumns: '1fr' }}>
+              <label>Telefone<input readOnly value={detalhe.telefone} /></label>
+              <label>Endereço<input readOnly value={detalhe.endereco} /></label>
+            </div>
+            <div className="grafico-titulo">Últimas 3 doações</div>
+            <div className="grade-wrap">
+              <table className="grade">
+                <thead><tr><th>Valor</th><th>Vencimento</th><th>Status</th></tr></thead>
+                <tbody>
+                  {detalhe.ultimas.map((d, idx) => (
+                    <tr key={idx}>
+                      <td>{Number(d.valor).toLocaleString('pt-BR',
+                        { style: 'currency', currency: 'BRL' })}</td>
+                      <td>{d.vencimento
+                        ? new Date(`${d.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
+                      <td><span className="selo-status">{d.status}</span></td>
+                    </tr>
+                  ))}
+                  {detalhe.ultimas.length === 0 &&
+                    <tr><td colSpan={3} className="vazio">Sem doações anteriores.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <button className="btn-exportar" onClick={() => setDetalhe(null)}>Fechar</button>
+          </div>
+        </div>
+      )}
     </main>
   );
 
