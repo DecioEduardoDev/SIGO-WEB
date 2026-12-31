@@ -106,7 +106,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       supabase!.from('funcionarios').select('*').eq('pessoa_id', p.id).maybeSingle(),
       supabase!.from('funcionario_dependentes').select('id', { count: 'exact', head: true })
         .eq('funcionario_id', p.id),
-      supabase!.from('usuarios_empresas').select('ativo').eq('pessoa_id', p.id).maybeSingle(),
+      supabase!.from('usuarios_empresas').select('ativo,perfil').eq('pessoa_id', p.id).maybeSingle(),
     ]);
     setQtdDependentes(qtdDep ?? 0);
     const [{ data: deps }, { data: logs }] = await Promise.all([
@@ -119,7 +119,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     setDependentes(deps ?? []); setHistorico(logs ?? []);
     setAcesso(vinc ? { email: p.email ?? '—', ativo: vinc.ativo } : null);
     setAcessoForm((a) => ({ ...a, criar: Boolean(vinc), login: p.email ?? '',
-      ativo: vinc?.ativo ?? true }));
+      perfil: vinc?.perfil ?? a.perfil, ativo: vinc?.ativo ?? true }));
     const { data: at } = await supabase!.from('atendidos').select('*')
       .eq('pessoa_id', p.id).maybeSingle();
     if (at) setAtendido({
