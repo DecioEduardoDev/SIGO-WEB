@@ -20,6 +20,8 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
   const [loteSel, setLoteSel] = useState<Lote | null>(null);
   const [itens, setItens] = useState<Item[]>([]);
   const [novoLote, setNovoLote] = useState({ nome: '', setor_id: '', data: '' });
+  const [operadores, setOperadores] = useState<{ user_id: string; nome: string }[]>([]);
+  const [auto, setAuto] = useState({ operador: '', quantidade: '50', setor_id: '' });
   const [ligacao, setLigacao] = useState<Item | null>(null);
   const [resultado, setResultado] = useState({ situacao: 'promessa', valor: '',
     vencimento: '', forma: 'dinheiro', retorno: '', observacao: '' });
@@ -42,6 +44,19 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
     ]);
     if (error) { setErro(`Não foi possível carregar lotes: ${error.message}`); return; }
     setSetores(sets ?? []);
+    const { data: ops } = await supabase.from('usuarios_empresas')
+      .select('user_id,pessoa_id,perfil').eq('empresa_id', vinculo.empresaId)
+      .eq('ativo', true)
+      .in('perfil', ['operador_telemarketing', 'supervisor_telemarketing']);
+    const opPessoaIds = [...new Set((ops ?? []).map((o) => o.pessoa_id).filter(Boolean))] as string[];
+    let opNomes: Record<string, string> = {};
+    if (opPessoaIds.length) {
+      const { data: ps } = await supabase.from('pessoas')
+        .select('id,nome,nome_social').in('id', opPessoaIds);
+      opNomes = Object.fromEntries((ps ?? []).map((p) => [p.id, nomeExibicao(p as never)]));
+    }
+    setOperadores((ops ?? []).map((o) => ({ user_id: o.user_id,
+      nome: o.pessoa_id ? (opNomes[o.pessoa_id] ?? o.perfil) : o.perfil })));
     const setorNome = Object.fromEntries((sets ?? []).map((s) => [s.id, s.nome]));
     setLotes((data ?? []).map((l) => {
       const doLote = (its ?? []).filter((i) => i.lote_id === l.id);
@@ -104,6 +119,65 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
     if (error) { setErro(`Não foi possível criar lote: ${error.message}`); return; }
     setNovoLote({ nome: '', setor_id: '', data: '' });
     setMsg('Lote criado.'); carregarLotes();
+  }
+
+  async function gerarAutomatico() {
+    if (!supabase || !vinculo) return;
+    if (!auto.operador) { setErro('Selecione o operador de telemarketing.'); return; }
+    const qtd = Math.max(1, Number(auto.quantidade) || 50);
+    setErro(''); setMsg('Gerando lote…');
+    // Doadores que aceitam contato
+    const { data: doadores, error: erroD } = await supabase.from('doadores')
+      .select('pessoa_id,aceita_contato').eq('aceita_contato', true).limit(5000);
+    if (erroD) { setErro(erroD.message); return; }
+    let candidatos = (doadores ?? []).map((d) => d.pessoa_id);
+    if (auto.setor_id && candidatos.length) {
+      const { data: ps } = await supabase.from('pessoas').select('id')
+        .eq('empresa_id', vinculo.empresaId).eq('setor_id', auto.setor_id)
+        .in('id', candidatos);
+      const doSetor = new Set((ps ?? []).map((p) => p.id));
+      candidatos = candidatos.filter((id) => doSetor.has(id));
+    }
+    // Exclui quem foi contatado nos últimos 30 dias (item de lote)
+    const limite = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+    const { data: recentes } = await supabase.from('lotes_telemarketing_itens')
+      .select('pessoa_id,atualizado_em,criado_em')
+      .eq('empresa_id', vinculo.empresaId).limit(10000);
+    const contatados = new Set((recentes ?? [])
+      .filter((i) => (i.atualizado_em ?? i.criado_em ?? '') >= limite)
+      .map((i) => i.pessoa_id));
+    candidatos = candidatos.filter((id) => !contatados.has(id));
+    // Aleatório
+    for (let i = candidatos.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidatos[i], candidatos[j]] = [candidatos[j], candidatos[i]];
+    }
+    const escolhidos = candidatos.slice(0, qtd);
+    if (!escolhidos.length) {
+      setMsg(''); setErro('Nenhum doador elegível: todos foram contatados nos últimos 30 dias ou não aceitam contato.');
+      return;
+    }
+    const operadorNome = operadores.find((o) => o.user_id === auto.operador)?.nome ?? '';
+    const hoje = new Date().toLocaleDateString('pt-BR');
+    const { data: lote, error: erroLote } = await supabase.from('lotes_telemarketing')
+      .insert({ empresa_id: vinculo.empresaId,
+        nome: `AUTOMÁTICO ${hoje} — ${operadorNome}`.toUpperCase(),
+        setor_id: auto.setor_id || null, operador_user_id: auto.operador,
+        data_referencia: new Date().toISOString().slice(0, 10), status: 'ativo' })
+      .select('id').single();
+    if (erroLote || !lote) { setErro(`Lote não criado: ${erroLote?.message}`); return; }
+    const { data: pessoas } = await supabase.from('pessoas')
+      .select('id,celular,telefone').in('id', escolhidos);
+    const fone = Object.fromEntries((pessoas ?? [])
+      .map((p) => [p.id, p.celular ?? p.telefone ?? null]));
+    const { error: erroItens } = await supabase.from('lotes_telemarketing_itens')
+      .insert(escolhidos.map((pessoa_id) => ({
+        empresa_id: vinculo.empresaId, lote_id: lote.id, pessoa_id,
+        telefone: fone[pessoa_id], situacao: 'pendente', tentativas: 0,
+      })));
+    if (erroItens) { setErro(`Lote criado, mas a fila falhou: ${erroItens.message}`); return; }
+    setMsg(`Lote automático gerado para ${operadorNome}: ${escolhidos.length} doador(es), nenhum contatado nos últimos 30 dias.`);
+    carregarLotes();
   }
 
   async function registrarLigacao() {
@@ -266,6 +340,24 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
             onChange={(e) => setNovoLote({ ...novoLote, data: e.target.value })} />
           <button className="btn-salvar" onClick={criarLote}>＋ Novo lote</button>
         </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+          <select className="busca-grande" style={{ flex: 2 }} value={auto.operador}
+            onChange={(e) => setAuto({ ...auto, operador: e.target.value })}>
+            <option value="">Operador de telemarketing…</option>
+            {operadores.map((o) => <option key={o.user_id} value={o.user_id}>{o.nome}</option>)}
+          </select>
+          <select className="busca-grande" style={{ flex: 1 }} value={auto.setor_id}
+            onChange={(e) => setAuto({ ...auto, setor_id: e.target.value })}>
+            <option value="">Todos os setores</option>
+            {setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+          </select>
+          <input className="busca-grande" style={{ flex: 1 }} type="number" min={1}
+            value={auto.quantidade} placeholder="Quantidade"
+            onChange={(e) => setAuto({ ...auto, quantidade: e.target.value })} />
+          <button className="btn-salvar" onClick={gerarAutomatico}>⚙ Gerar lote automático</button>
+        </div>
+        <p className="ajuda">Automático: doadores aleatórios que aceitam contato,
+          nenhum contatado nos últimos 30 dias. Manual: nome + setor + data acima.</p>
         {erro && <p className="erro">{erro}</p>}
         {msg && <p className="delta">{msg}</p>}
         <div className="grade-wrap">
