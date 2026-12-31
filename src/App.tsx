@@ -283,10 +283,13 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
             coleta_canceladas_qtd: noPeriodo.filter((c) =>
               c.status === 'cancelado').length,
             coleta_valor_coletado: coletadas.reduce((s, c) => s + Number(c.valor), 0),
+            // Meta = soma das promessas do período (efetivadas ou não);
+            // recebidas = % efetivo de recebimento sobre a meta.
+            meta_mensal: noPeriodo.reduce((s, c) => s + Number(c.valor), 0),
             conversao_percentual: (() => {
-              const resolvidas = noPeriodo.filter((c) =>
-                ['coletado', 'nao_encontrado', 'recusado'].includes(c.status)).length;
-              return resolvidas ? coletadas.length / resolvidas * 100 : 0;
+              const meta = noPeriodo.reduce((s, c) => s + Number(c.valor), 0);
+              const recebido = coletadas.reduce((s, c) => s + Number(c.valor), 0);
+              return meta > 0 ? recebido / meta * 100 : 0;
             })(),
             telemarketing_contatos: noPeriodo.length,
           });
@@ -316,7 +319,7 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
         const minha = (regras ?? []).find((r) =>
           r.beneficiario_user_id === meuId)
           ?? (regras ?? []).find((r) => r.aplica_a === vinculo.perfil);
-        if (minha?.meta_mensal) {
+        if (minha?.meta_mensal && vinculo.perfil !== 'coletor') {
           setD((antes) => ({ ...(antes ?? {}),
             meta_mensal: Number(minha.meta_mensal) }));
         }
@@ -345,7 +348,7 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
           valor: d ? brl(v('meta_mensal')) : '—',
           delta: d ? (v('meta_mensal') > 0
             ? `${brl(v('arrecadacao_valor'))} recebidos · ${(v('arrecadacao_valor') / v('meta_mensal') * 100).toFixed(1).replace('.', ',')}% da meta`
-            : 'sem meta definida nas regras de comissão') : '' }
+            : 'sem promessas no período') : '' }
       : { rotulo: 'Medicamentos distribuídos', icone: '♡', valor: d ? num(v('medicamentos_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_farmacia_qtd'))} alertas` : '' },
     { rotulo: 'Bens distribuídos', icone: '▣', valor: d ? num(v('bens_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_estoque_qtd'))} alertas de estoque` : '' },
     { rotulo: 'Comissões pagas', icone: '%', valor: d ? brl(v('comissoes_pagas_valor')) : '—', delta: d ? `${num(v('comissoes_pagas_qtd'))} fechamentos` : '' },
