@@ -246,8 +246,9 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
                   <td>{p.vencimento ? new Date(`${p.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
                   <td><span className="selo-tipo">{(p.forma ?? '—').replace('_', ' ')}</span></td>
                   <td>{p.setorNome}</td><td>{p.operadorNome}</td>
-                  <td>{p.coletorNome !== '—' || !['admin','supervisor_coleta'].includes(vinculo?.perfil ?? '') ? p.coletorNome : (
-                    <select defaultValue=""
+                  <td>{!['admin','supervisor_coleta'].includes(vinculo?.perfil ?? '') ? p.coletorNome : (
+                    <select value={coletores.find((c) => c.nome === p.coletorNome)?.user_id ?? ''}
+                      title="Atribuir/alterar coletor"
                       onClick={(e) => e.stopPropagation()}
                       onChange={(e) => atribuirColetor(p, e.target.value)}>
                       <option value="">Atribuir coletor…</option>
