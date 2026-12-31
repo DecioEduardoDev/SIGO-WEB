@@ -1,0 +1,114 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import type { Vinculo } from '../lib/sessao';
+
+type Aba = 'setores' | 'bairros' | 'cidades' | 'estados' | 'logradouros';
+interface Linha { id: string; nome: string; extra: string; ativo: boolean }
+
+const ABAS: [Aba, string][] = [
+  ['setores', 'Setores'], ['bairros', 'Bairros'], ['cidades', 'Cidades'],
+  ['estados', 'Estados'], ['logradouros', 'Logradouros'],
+];
+
+export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
+  const [aba, setAba] = useState<Aba>('setores');
+  const [busca, setBusca] = useState('');
+  const [lista, setLista] = useState<Linha[]>([]);
+  const [novo, setNovo] = useState('');
+  const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
+
+  async function carregar() {
+    if (!supabase || !vinculo) return;
+    setErro('');
+    let q;
+    if (aba === 'setores') q = supabase.from('setores').select('id,nome,ativo')
+      .eq('empresa_id', vinculo.empresaId).order('nome').limit(500);
+    else if (aba === 'bairros') q = supabase.from('bairros')
+      .select('id,nome,cidade,uf,ativo').order('nome').limit(500);
+    else if (aba === 'cidades') q = supabase.from('cidades')
+      .select('id,nome,codigo_ibge,ativo').order('nome').limit(500);
+    else if (aba === 'estados') q = supabase.from('estados')
+      .select('id,uf,nome,codigo_ibge,ativo').order('nome').limit(100);
+    else q = supabase.from('logradouros').select('id,nome,cep,ativo')
+      .order('nome').limit(500);
+    const { data, error } = await q;
+    if (error) { setErro(`Não foi possível carregar: ${error.message}`); setLista([]); return; }
+    setLista((data ?? []).map((r: Record<string, unknown>) => ({
+      id: String(r.id), nome: String(r.nome ?? ''),
+      extra: aba === 'bairros' ? `${r.cidade ?? ''}/${r.uf ?? ''}`
+        : aba === 'estados' ? `${r.uf ?? ''} · IBGE ${r.codigo_ibge ?? '—'}`
+        : aba === 'cidades' ? `IBGE ${r.codigo_ibge ?? '—'}`
+        : aba === 'logradouros' ? `CEP ${r.cep ?? '—'}` : '—',
+      ativo: r.ativo !== false,
+    })));
+  }
+  useEffect(() => { carregar(); }, [aba, vinculo]);
+
+  const visiveis = lista.filter((l) =>
+    `${l.nome} ${l.extra}`.toLowerCase().includes(busca.toLowerCase()));
+
+  async function cadastrar() {
+    if (!supabase || !vinculo || !novo.trim()) return;
+    const nome = novo.trim().toUpperCase();
+    const corpo = aba === 'setores'
+      ? { nome, empresa_id: vinculo.empresaId, ativo: true }
+      : { nome, ativo: true };
+    const { error } = await supabase.from(aba).insert(corpo);
+    if (error) { setErro(`Não foi possível cadastrar: ${error.message}`); return; }
+    setNovo(''); setMsg('Cadastrado.'); carregar();
+  }
+
+  async function alternar(l: Linha) {
+    if (!supabase) return;
+    if (!window.confirm(`${l.ativo ? 'Inativar' : 'Reativar'} ${l.nome}?`)) return;
+    const { error } = await supabase.from(aba).update({ ativo: !l.ativo }).eq('id', l.id);
+    if (error) { setErro(`Não foi possível: ${error.message}`); return; }
+    setLista((x) => x.map((i) => i.id === l.id ? { ...i, ativo: !i.ativo } : i));
+  }
+
+  return (
+    <main className="pagina">
+      <h2>Localidades</h2>
+      <p className="subtitulo">Setores da empresa e catálogo global de localidades (compartilhado entre empresas).</p>
+      <div className="abas">
+        {ABAS.map(([k, v]) => (
+          <button key={k} className={aba === k ? 'aba ativa' : 'aba'}
+            onClick={() => setAba(k)}>{v}</button>
+        ))}
+      </div>
+      <div className="painel">
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <input className="busca-grande" style={{ flex: 2 }} placeholder="Buscar…"
+            value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <input className="busca-grande" style={{ flex: 2 }}
+            placeholder={`Novo ${ABAS.find(([k]) => k === aba)?.[1].slice(0, -1).toLowerCase()}…`}
+            value={novo} onChange={(e) => setNovo(e.target.value)} />
+          <button className="btn-salvar" onClick={cadastrar}>＋ Cadastrar</button>
+        </div>
+        {erro && <p className="erro">{erro}</p>}
+        {msg && <p className="delta">{msg}</p>}
+        <div className="grade-wrap">
+          <table className="grade">
+            <thead><tr><th>Nome</th><th>Detalhe</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {visiveis.map((l) => (
+                <tr key={l.id}>
+                  <td><b>{l.nome}</b></td><td>{l.extra}</td>
+                  <td><span className="selo-status">{l.ativo ? 'Ativo' : 'Inativo'}</span></td>
+                  <td className="acoes">
+                    <button title={l.ativo ? 'Inativar' : 'Reativar'}
+                      className={l.ativo ? 'perigo' : ''} onClick={() => alternar(l)}>
+                      {l.ativo ? '🗑' : '✓'}</button>
+                  </td>
+                </tr>
+              ))}
+              {visiveis.length === 0 &&
+                <tr><td colSpan={4} className="vazio">Nenhum registro encontrado.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <p className="subtitulo">{visiveis.length} registro(s)</p>
+      </div>
+    </main>
+  );
+}

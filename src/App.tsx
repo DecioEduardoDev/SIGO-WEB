@@ -6,6 +6,7 @@ import { supabase, supabaseConfigured } from './lib/supabase';
 import Pessoas from './paginas/Pessoas';
 import Unidades from './paginas/Unidades';
 import Usuarios from './paginas/Usuarios';
+import Localidades from './paginas/Localidades';
 
 const COPYRIGHT = '© UberSys · ubersys.com.br';
 
@@ -180,7 +181,8 @@ function Shell() {
           <Route path="/pessoas" element={<Pessoas vinculo={vinculo} />} />
           <Route path="/unidades" element={<Unidades vinculo={vinculo} />} />
           <Route path="/usuarios" element={<Usuarios vinculo={vinculo} />} />
-          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios').map((m) => (
+          <Route path="/localidades" element={<Localidades vinculo={vinculo} />} />
+          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
         </Routes>
