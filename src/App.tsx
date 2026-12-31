@@ -304,6 +304,16 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
             telemarketing_contatos: (promessas ?? []).length,
           });
         }
+        const { data: regras } = await supabase!.from('regras_comissao')
+          .select('meta_mensal,aplica_a,beneficiario_user_id')
+          .eq('empresa_id', vinculo.empresaId).eq('ativo', true).limit(100);
+        const minha = (regras ?? []).find((r) =>
+          r.beneficiario_user_id === meuId)
+          ?? (regras ?? []).find((r) => r.aplica_a === vinculo.perfil);
+        if (minha?.meta_mensal) {
+          setD((antes) => ({ ...(antes ?? {}),
+            meta_mensal: Number(minha.meta_mensal) }));
+        }
         setErro('');
       })();
       return;
@@ -324,7 +334,13 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
     { rotulo: 'Promessas abertas', icone: '♡', valor: d ? num(v('promessas_abertas_qtd')) : '—', delta: d ? brl(v('promessas_abertas_valor')) : '' },
     { rotulo: 'Entradas', icone: '↗', valor: d ? brl(v('arrecadacao_valor') + v('recebido_contas_valor')) : '—', delta: d ? `${num(v('arrecadacao_qtd'))} arrecadações` : '' },
     { rotulo: 'Saídas', icone: '↘', valor: d ? brl(v('saidas_pagas_valor')) : '—', delta: d ? `${num(v('saidas_pagas_qtd'))} pagamentos` : '' },
-    { rotulo: 'Medicamentos distribuídos', icone: '♡', valor: d ? num(v('medicamentos_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_farmacia_qtd'))} alertas` : '' },
+    ['coletor', 'operador_telemarketing'].includes(vinculo?.perfil ?? '')
+      ? { rotulo: 'Meta de recebimentos (mês)', icone: '◎',
+          valor: d ? brl(v('meta_mensal')) : '—',
+          delta: d ? (v('meta_mensal') > 0
+            ? `${brl(v('arrecadacao_valor'))} recebidos · ${(v('arrecadacao_valor') / v('meta_mensal') * 100).toFixed(1).replace('.', ',')}% da meta`
+            : 'sem meta definida nas regras de comissão') : '' }
+      : { rotulo: 'Medicamentos distribuídos', icone: '♡', valor: d ? num(v('medicamentos_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_farmacia_qtd'))} alertas` : '' },
     { rotulo: 'Bens distribuídos', icone: '▣', valor: d ? num(v('bens_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_estoque_qtd'))} alertas de estoque` : '' },
     { rotulo: 'Comissões pagas', icone: '%', valor: d ? brl(v('comissoes_pagas_valor')) : '—', delta: d ? `${num(v('comissoes_pagas_qtd'))} fechamentos` : '' },
     { rotulo: 'Conversão telemarketing', icone: '%', valor: d ? `${v('conversao_percentual').toFixed(1).replace('.', ',')}%` : '—', delta: d ? `${num(v('telemarketing_contatos'))} contatos` : '' },
