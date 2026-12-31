@@ -351,9 +351,12 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
             <option value="">Todos os setores</option>
             {setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
           </select>
-          <input className="busca-grande" style={{ flex: 1 }} type="number" min={1}
-            value={auto.quantidade} placeholder="Quantidade"
-            onChange={(e) => setAuto({ ...auto, quantidade: e.target.value })} />
+          <label style={{ flex: 1, display: 'grid', gap: 4, fontWeight: 600 }}>
+            Nº de ligações do lote
+            <input className="busca-grande" type="number" min={1}
+              value={auto.quantidade} placeholder="Ex.: 50"
+              onChange={(e) => setAuto({ ...auto, quantidade: e.target.value })} />
+          </label>
           <button className="btn-salvar" onClick={gerarAutomatico}>⚙ Gerar lote automático</button>
         </div>
         <p className="ajuda">Automático: doadores aleatórios que aceitam contato,
