@@ -63,12 +63,13 @@ function Login() {
     setErro(''); setAviso('');
     if (!supabase) { setErro('Ambiente ainda não configurado.'); return; }
     setCarregando(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/trocar-senha`,
+    const { data, error } = await supabase.functions.invoke('criar-usuario', {
+      body: { acao: 'enviar_link_redefinicao', email: email.trim(),
+        redirect_to: `${window.location.origin}/trocar-senha` },
     });
     setCarregando(false);
-    if (error) { setErro(`Não foi possível enviar: ${error.message}`); return; }
-    setAviso('Se este e-mail tiver login no SIGO, você receberá um link para redefinir a senha. Confira a caixa de entrada e o spam.');
+    if (error || !data?.ok) { setErro(`Não foi possível enviar: ${data?.erro ?? error?.message ?? 'tente novamente'}`); return; }
+    setAviso('Se este login existir, o link de redefinição será enviado para o e-mail do cadastro da pessoa. Confira a caixa de entrada e o spam.');
   }
 
   return (
