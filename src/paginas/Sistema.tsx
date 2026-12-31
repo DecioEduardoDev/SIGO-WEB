@@ -115,6 +115,13 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
   useEffect(() => {
     if (!supabase || !vinculo) return;
     (async () => {
+      const rpc = await supabase!.rpc('chat_destinatarios',
+        { _empresa_id: vinculo.empresaId });
+      if (!rpc.error && rpc.data?.length) {
+        setFuncionarios((rpc.data as { user_id: string; nome: string }[])
+          .map((f) => ({ user_id: f.user_id, nome: f.nome })));
+        return;
+      }
       const { data: sess } = await supabase!.auth.getSession();
       let { data: vincs, error: erroVincs } = await supabase!.from('usuarios_empresas')
         .select('user_id,pessoa_id').eq('empresa_id', vinculo.empresaId)
