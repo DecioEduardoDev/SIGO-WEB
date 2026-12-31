@@ -15,6 +15,8 @@ function texto(doc: Document, tag: string): string {
 export default function Fiscal({ vinculo }: { vinculo: Vinculo | null }) {
   const [lista, setLista] = useState<Nota[]>([]);
   const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
+  const [detalhe, setDetalhe] = useState<{ nota: Nota; emitente: string;
+    itens: { descricao: string; quantidade: number; valor: number }[] } | null>(null);
   const arquivoRef = useRef<HTMLInputElement>(null);
 
   async function carregar() {
@@ -97,6 +99,57 @@ export default function Fiscal({ vinculo }: { vinculo: Vinculo | null }) {
     carregar();
   }
 
+  async function abrirDetalhe(n: Nota) {
+    if (!supabase) return;
+    const { data } = await supabase.from('notas_fiscais')
+      .select('xml').eq('id', n.id).maybeSingle();
+    let emitente = ''; const itens: { descricao: string;
+      quantidade: number; valor: number }[] = [];
+    if (data?.xml) {
+      const doc = new DOMParser().parseFromString(data.xml, 'text/xml');
+      emitente = texto(doc, 'xNome') || texto(doc, 'RazaoSocial');
+      for (const det of [...doc.getElementsByTagName('det')]) {
+        itens.push({
+          descricao: det.getElementsByTagName('xProd')[0]?.textContent ?? '',
+          quantidade: Number(det.getElementsByTagName('qCom')[0]?.textContent ?? 0),
+          valor: Number(det.getElementsByTagName('vProd')[0]?.textContent ?? 0),
+        });
+      }
+    }
+    setDetalhe({ nota: n, emitente, itens });
+  }
+
+  async function cadastrarProdutos() {
+    if (!supabase || !vinculo || !detalhe) return;
+    let criados = 0;
+    for (const item of detalhe.itens) {
+      const nome = item.descricao.trim().toUpperCase();
+      if (!nome) continue;
+      const { data: existe } = await supabase.from('produtos')
+        .select('id').eq('empresa_id', vinculo.empresaId)
+        .eq('nome', nome).maybeSingle();
+      let produtoId = existe?.id;
+      if (!produtoId) {
+        const { data: novo, error } = await supabase.from('produtos')
+          .insert({ empresa_id: vinculo.empresaId, nome, ativo: true,
+            estoque_atual: 0, estoque_minimo: 0 })
+          .select('id').single();
+        if (error || !novo) continue;
+        produtoId = novo.id; criados += 1;
+      }
+      if (item.quantidade > 0) {
+        await supabase.from('produtos_movimentos').insert({
+          empresa_id: vinculo.empresaId, produto_id: produtoId,
+          unidade_id: vinculo.unidadeId, tipo: 'entrada',
+          quantidade: item.quantidade,
+          documento: `NF ${detalhe.nota.numero ?? ''}`,
+        });
+      }
+    }
+    setMsg(`${criados} produto(s) cadastrado(s) e entrada no estoque registrada.`);
+    setDetalhe(null);
+  }
+
   return (
     <main className="pagina">
       <div className="visao-topo">
@@ -118,7 +171,7 @@ export default function Fiscal({ vinculo }: { vinculo: Vinculo | null }) {
               <th>Valor</th><th>Emissão</th><th>Status</th><th>Chave</th></tr></thead>
             <tbody>
               {lista.map((n) => (
-                <tr key={n.id}>
+                <tr key={n.id} onClick={() => abrirDetalhe(n)} style={{ cursor: 'pointer' }}>
                   <td><b>{n.numero ?? '—'}</b></td><td>{n.serie ?? '—'}</td>
                   <td><span className="selo-tipo">{(n.tipo ?? '—').toUpperCase()}</span></td>
                   <td>{n.direcao ?? '—'}</td><td>{brl(n.valor_total)}</td>
@@ -134,6 +187,45 @@ export default function Fiscal({ vinculo }: { vinculo: Vinculo | null }) {
           </table>
         </div>
       </div>
+      {detalhe && (
+        <div className="modal-fundo" onClick={() => setDetalhe(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-topo">
+              <h3>{(detalhe.nota.tipo ?? '').toUpperCase()} {detalhe.nota.numero}
+                {detalhe.nota.serie ? `/${detalhe.nota.serie}` : ''}</h3>
+              <button onClick={() => setDetalhe(null)}>✕</button>
+            </div>
+            <div className="campos">
+              <label>Emitente<input readOnly value={detalhe.emitente} /></label>
+              <label>Valor total<input readOnly value={brl(detalhe.nota.valor_total)} /></label>
+              <label>Status<input readOnly value={detalhe.nota.status ?? ''} /></label>
+              <label>Chave<input readOnly value={detalhe.nota.chave ?? ''} /></label>
+            </div>
+            {detalhe.itens.length > 0 && (
+              <>
+                <div className="grafico-titulo" style={{ marginTop: 14 }}>Produtos da nota</div>
+                <table className="grade">
+                  <thead><tr><th>Produto</th><th>Qtd</th><th>Valor</th></tr></thead>
+                  <tbody>
+                    {detalhe.itens.map((i, idx) => (
+                      <tr key={idx}><td>{i.descricao}</td>
+                        <td>{i.quantidade}</td><td>{brl(i.valor)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="subtitulo">Deseja cadastrar estes produtos e dar entrada no estoque?</p>
+              </>
+            )}
+            <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+              {detalhe.itens.length > 0 && (
+                <button className="btn-salvar" onClick={cadastrarProdutos}>
+                  Sim, cadastrar produtos</button>
+              )}
+              <button className="btn-exportar" onClick={() => setDetalhe(null)}>Fechar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

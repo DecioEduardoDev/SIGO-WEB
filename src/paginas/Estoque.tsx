@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
-import { mascaraMoedaDigitando, moedaParaNumero } from '../lib/formato';
 
 interface Produto { id: string; codigo: string | null; nome: string;
   categoria: string | null; unidade_medida: string | null;
@@ -14,7 +13,7 @@ export default function Estoque({ vinculo }: { vinculo: Vinculo | null }) {
   const [lista, setLista] = useState<Produto[]>([]);
   const [busca, setBusca] = useState('');
   const [form, setForm] = useState({ nome: '', codigo: '', categoria: '',
-    unidade_medida: 'UN', preco_venda: '', estoque_minimo: '' });
+    unidade_medida: 'UN', estoque_minimo: '' });
   const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
 
   async function carregar() {
@@ -37,14 +36,13 @@ export default function Estoque({ vinculo }: { vinculo: Vinculo | null }) {
       codigo: form.codigo.trim().toUpperCase() || null,
       categoria: form.categoria.trim().toUpperCase() || null,
       unidade_medida: form.unidade_medida,
-      preco_venda: moedaParaNumero(form.preco_venda),
       estoque_minimo: Number(form.estoque_minimo) || 0,
       estoque_atual: 0, ativo: true,
     });
     if (error) { setErro(`Não cadastrado: ${error.message}`); return; }
     setMsg('Produto cadastrado.');
     setForm({ nome: '', codigo: '', categoria: '', unidade_medida: 'UN',
-      preco_venda: '', estoque_minimo: '' });
+      estoque_minimo: '' });
     carregar();
   }
 
@@ -68,7 +66,7 @@ export default function Estoque({ vinculo }: { vinculo: Vinculo | null }) {
       <h2>Produtos e Estoque</h2>
       <p className="subtitulo">Saldo muda só por movimento (entrada/saída).</p>
       <div className="painel">
-        <div className="campos" style={{ gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr 1fr auto' }}>
+        <div className="campos" style={{ gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr auto' }}>
           <label>Nome<input value={form.nome}
             onChange={(e) => setForm({ ...form, nome: e.target.value })} /></label>
           <label>Código<input value={form.codigo}
@@ -77,8 +75,6 @@ export default function Estoque({ vinculo }: { vinculo: Vinculo | null }) {
             onChange={(e) => setForm({ ...form, categoria: e.target.value })} /></label>
           <label>Unidade<input value={form.unidade_medida}
             onChange={(e) => setForm({ ...form, unidade_medida: e.target.value })} /></label>
-          <label>Preço venda<input value={form.preco_venda}
-            onChange={(e) => setForm({ ...form, preco_venda: mascaraMoedaDigitando(e.target.value) })} /></label>
           <label>Estoque mínimo<input value={form.estoque_minimo}
             onChange={(e) => setForm({ ...form, estoque_minimo: e.target.value })} /></label>
           <button className="btn-salvar" style={{ alignSelf: 'end' }}
@@ -91,12 +87,12 @@ export default function Estoque({ vinculo }: { vinculo: Vinculo | null }) {
         <div className="grade-wrap">
           <table className="grade">
             <thead><tr><th>Produto</th><th>Código</th><th>Categoria</th>
-              <th>Preço</th><th>Saldo</th><th>Mínimo</th><th>Status</th><th></th></tr></thead>
+              <th>Saldo</th><th>Mínimo</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {visiveis.map((p) => (
                 <tr key={p.id}>
                   <td><b>{p.nome}</b></td><td>{p.codigo ?? '—'}</td>
-                  <td>{p.categoria ?? '—'}</td><td>{brl(p.preco_venda)}</td>
+                  <td>{p.categoria ?? '—'}</td>
                   <td><b>{Number(p.estoque_atual ?? 0)}</b> {p.unidade_medida ?? ''}</td>
                   <td>{Number(p.estoque_minimo ?? 0)}</td>
                   <td><span className="selo-status">
@@ -109,7 +105,7 @@ export default function Estoque({ vinculo }: { vinculo: Vinculo | null }) {
                 </tr>
               ))}
               {visiveis.length === 0 &&
-                <tr><td colSpan={8} className="vazio">Nenhum produto cadastrado.</td></tr>}
+                <tr><td colSpan={7} className="vazio">Nenhum produto cadastrado.</td></tr>}
             </tbody>
           </table>
         </div>
