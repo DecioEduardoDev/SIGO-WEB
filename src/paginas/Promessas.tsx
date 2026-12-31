@@ -163,7 +163,8 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
         <div style={{ display: 'flex', gap: 10 }}>
           <input className="busca-grande" style={{ flex: 1 }} placeholder="Buscar por doador…"
             value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
-          <button className="btn-salvar" onClick={() => abrir(null)}>＋ Nova promessa</button>
+          <span className="ajuda" style={{ alignSelf: 'center' }}>
+            Nova promessa nasce da ligação no Telemarketing</span>
         </div>
         {erro && <p className="erro">{erro}</p>}
         {msg && <p className="delta">{msg}</p>}
