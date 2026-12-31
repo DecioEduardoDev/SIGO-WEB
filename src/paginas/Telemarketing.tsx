@@ -23,7 +23,7 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
   const [operadores, setOperadores] = useState<{ user_id: string; nome: string }[]>([]);
   const [auto, setAuto] = useState({ operador: '', quantidade: '50', setor_id: '' });
   const [ligacao, setLigacao] = useState<Item | null>(null);
-  const [resultado, setResultado] = useState({ situacao: 'promessa', valor: '',
+  const [resultado, setResultado] = useState({ efetivada: true, situacao: 'promessa', valor: '',
     vencimento: '', forma: 'dinheiro', retorno: '', observacao: '' });
   const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
   const [detalhe, setDetalhe] = useState<{ nome: string; telefone: string;
@@ -141,10 +141,13 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
     // Exclui quem foi contatado nos últimos 30 dias (item de lote)
     const limite = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
     const { data: recentes } = await supabase.from('lotes_telemarketing_itens')
-      .select('pessoa_id,atualizado_em,criado_em')
+      .select('pessoa_id,situacao,atualizado_em,criado_em')
       .eq('empresa_id', vinculo.empresaId).limit(10000);
+    // Só ligação EFETIVADA conta para os 30 dias; pendente
+    // (não efetivada) volta à disponibilidade.
     const contatados = new Set((recentes ?? [])
-      .filter((i) => (i.atualizado_em ?? i.criado_em ?? '') >= limite)
+      .filter((i) => i.situacao !== 'pendente'
+        && (i.atualizado_em ?? i.criado_em ?? '') >= limite)
       .map((i) => i.pessoa_id));
     candidatos = candidatos.filter((id) => !contatados.has(id));
     // Aleatório
@@ -182,7 +185,7 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
 
   async function registrarLigacao() {
     if (!supabase || !vinculo || !ligacao) return;
-    if (resultado.situacao === 'promessa') {
+    if (resultado.efetivada && resultado.situacao === 'promessa') {
       const valor = Number(resultado.valor.replace(',', '.'));
       if (!valor || valor <= 0) { setErro('Informe o valor da promessa.'); return; }
       const { data: sess } = await supabase.auth.getSession();
@@ -196,13 +199,18 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
       if (error) { setErro(`Promessa não gravada: ${error.message}`); return; }
     }
     const { error } = await supabase.from('lotes_telemarketing_itens').update({
-      situacao: resultado.situacao, tentativas: ligacao.tentativas + 1,
-      retorno_em: resultado.retorno || null,
+      // Não efetivada: volta à disponibilidade (pendente, sem
+      // contar para a trava de 30 dias da geração automática).
+      situacao: resultado.efetivada ? resultado.situacao : 'pendente',
+      tentativas: resultado.efetivada ? ligacao.tentativas + 1 : ligacao.tentativas,
+      retorno_em: resultado.efetivada ? (resultado.retorno || null) : null,
       observacao: resultado.observacao || null,
     }).eq('id', ligacao.id);
     if (error) { setErro(`Ligação não registrada: ${error.message}`); return; }
-    setMsg(resultado.situacao === 'promessa'
-      ? 'Promessa gerada a partir da ligação.' : 'Ligação registrada.');
+    setMsg(!resultado.efetivada
+      ? 'Ligação não efetivada: doador voltou à disponibilidade.'
+      : resultado.situacao === 'promessa'
+        ? 'Promessa gerada a partir da ligação.' : 'Ligação registrada.');
     setLigacao(null);
     if (loteSel) abrirLote(loteSel);
     carregarLotes();
@@ -221,6 +229,13 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
       {erro && <p className="erro">{erro}</p>}
       <div className="painel" style={{ maxWidth: 760 }}>
         <div className="grafico-titulo">Resultado da ligação</div>
+        <div className="toggle-box" style={{ marginBottom: 14 }}>
+          <div><b>Ligação efetivada?</b>
+            <div className="ajuda">Se não, o doador volta à disponibilidade para novos lotes.</div></div>
+          <button className={resultado.efetivada ? 'switch ligado' : 'switch'}
+            onClick={() => setResultado({ ...resultado, efetivada: !resultado.efetivada })}
+            aria-label="Ligação efetivada"><span /></button>
+        </div>
         <div className="campos">
           <label>Resultado
             <select value={resultado.situacao}
@@ -276,7 +291,7 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
                   <td className="acoes">
                     <button title="Registrar ligação" onClick={() => {
                       setErro(''); setLigacao(i);
-                      setResultado({ situacao: 'promessa', valor: '', vencimento: '',
+                      setResultado({ efetivada: true, situacao: 'promessa', valor: '', vencimento: '',
                         forma: 'dinheiro', retorno: '', observacao: i.observacao ?? '' });
                     }}>☎</button>
                   </td>
