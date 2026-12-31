@@ -150,31 +150,60 @@ export function Chat({ vinculo }: { vinculo: Vinculo | null }) {
 }
 
 // ---------- Importação CSV (pessoas) ----------
+const CAMPOS_IMPORT = ['ignorar', 'nome', 'documento', 'email', 'celular',
+  'telefone', 'setor', 'logradouro', 'numero', 'bairro', 'cidade', 'uf', 'cep'];
 export function Importacao({ vinculo }: { vinculo: Vinculo | null }) {
+  const [separador, setSeparador] = useState(';');
+  const [conteudo, setConteudo] = useState('');
+  const [mapa, setMapa] = useState<string[]>([]);
   const [resultado, setResultado] = useState('');
   const [erro, setErro] = useState('');
-  const ref = useRef<HTMLInputElement>(null);
 
-  async function importar(arquivo: File) {
+  const linhas = conteudo.split(/\r?\n/).filter((l) => l.trim())
+    .map((l) => l.split(separador).map((c) => c.trim().replace(/^"|"$/g, '')));
+  const cabecalho = linhas[0] ?? [];
+  const dados = linhas.slice(1);
+
+  function aoCarregar(textoCsv: string) {
+    setConteudo(textoCsv); setResultado(''); setErro('');
+    const primeira = textoCsv.split(/\r?\n/).find((l) => l.trim()) ?? '';
+    setMapa(primeira.split(separador).map((c) => {
+      const nome = c.trim().toLowerCase();
+      if (['nome', 'name', 'razao social'].includes(nome)) return 'nome';
+      if (['documento', 'cpf', 'cnpj', 'cpf/cnpj'].includes(nome)) return 'documento';
+      if (['email', 'e-mail'].includes(nome)) return 'email';
+      if (['celular'].includes(nome)) return 'celular';
+      if (['telefone', 'fone'].includes(nome)) return 'telefone';
+      if (CAMPOS_IMPORT.includes(nome)) return nome;
+      return 'ignorar';
+    }));
+  }
+
+  async function importar() {
     if (!supabase || !vinculo) return;
-    const textoCsv = await arquivo.text();
-    const linhas = textoCsv.split(/\r?\n/).filter((l) => l.trim());
-    if (linhas.length < 2) { setErro('CSV vazio.'); return; }
-    const sep = linhas[0].includes(';') ? ';' : ',';
-    const cab = linhas[0].split(sep).map((c) => c.trim().toLowerCase());
-    const idx = (nomes: string[]) => cab.findIndex((c) => nomes.includes(c));
-    const iNome = idx(['nome', 'name']); const iEmail = idx(['email', 'e-mail']);
-    const iCel = idx(['celular', 'telefone', 'fone']);
-    if (iNome < 0) { setErro('CSV precisa de coluna "nome".'); return; }
+    if (!mapa.includes('nome')) {
+      setErro('Mapeie ao menos a coluna nome.'); return;
+    }
     let ok = 0; let falhas = 0;
-    for (const linha of linhas.slice(1)) {
-      const cols = linha.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
-      if (!cols[iNome]) continue;
+    for (const cols of dados) {
+      const campo = (nome: string) => {
+        const i = mapa.indexOf(nome);
+        return i >= 0 ? (cols[i] ?? '') : '';
+      };
+      if (!campo('nome')) continue;
       const { error } = await supabase.from('pessoas').insert({
-        empresa_id: vinculo.empresaId, nome: cols[iNome].toUpperCase(),
-        email: iEmail >= 0 ? cols[iEmail] || null : null,
-        celular: iCel >= 0 ? cols[iCel].replace(/\D/g, '') || null : null,
+        empresa_id: vinculo.empresaId,
+        nome: campo('nome').toUpperCase(),
+        email: campo('email') || null,
+        celular: campo('celular').replace(/\D/g, '') || null,
+        telefone: campo('telefone').replace(/\D/g, '') || null,
         tipos: ['doador'], ativo: true,
+        endereco: {
+          logradouro: campo('logradouro').toUpperCase(),
+          numero: campo('numero'), bairro: campo('bairro').toUpperCase(),
+          cidade: campo('cidade').toUpperCase(), uf: campo('uf').toUpperCase(),
+          cep: campo('cep').replace(/\D/g, ''),
+        },
       });
       if (error) falhas += 1; else ok += 1;
     }
@@ -183,15 +212,76 @@ export function Importacao({ vinculo }: { vinculo: Vinculo | null }) {
 
   return (
     <main className="pagina">
-      <h2>Importação CSV</h2>
-      <p className="subtitulo">Importa pessoas como doadores. Colunas: nome (obrigatória), email, celular.</p>
+      <div className="visao-topo">
+        <div><h2>Importação CSV</h2>
+          <p className="subtitulo">Cole ou carregue um arquivo CSV, mapeie as colunas e revise a pré-visualização antes de importar.</p></div>
+        <button className="btn-exportar" onClick={() => aoCarregar(
+          'nome;documento;email;celular;bairro;cidade;uf\nMARIA EXEMPLO;123.456.789-00;maria@exemplo.com;(34)99999-0000;CENTRO;UBERLÂNDIA;MG')}>
+          📄 Usar exemplo</button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16 }}>
+        <div className="painel">
+          <div className="grafico-titulo">1. Arquivo</div>
+          <div className="campos" style={{ gridTemplateColumns: '1fr 2fr' }}>
+            <label>Separador<select value={separador}
+              onChange={(e) => setSeparador(e.target.value)}>
+              <option value=";">Ponto e vírgula (;)</option>
+              <option value=",">Vírgula (,)</option>
+              <option value="\t">Tabulação</option>
+              <option value="|">Barra vertical (|)</option>
+            </select></label>
+            <label>Arquivo .csv<input type="file" accept=".csv,.txt"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) aoCarregar(await f.text());
+              }} /></label>
+          </div>
+          <textarea rows={8} style={{ width: '100%', marginTop: 10 }}
+            placeholder="Cole aqui o conteúdo do CSV (primeira linha = cabeçalho)…"
+            value={conteudo} onChange={(e) => aoCarregar(e.target.value)} />
+        </div>
+        <div className="painel">
+          <div className="grafico-titulo">2. Mapeamento de colunas</div>
+          {cabecalho.length === 0
+            ? <p className="subtitulo">Carregue um arquivo para mapear as colunas.</p>
+            : cabecalho.map((c, i) => (
+              <label key={i} style={{ display: 'grid', gap: 4, marginBottom: 8 }}>
+                {c || `Coluna ${i + 1}`}
+                <select value={mapa[i] ?? 'ignorar'} onChange={(e) => {
+                  const novo = [...mapa]; novo[i] = e.target.value; setMapa(novo);
+                }}>
+                  {CAMPOS_IMPORT.map((campo) =>
+                    <option key={campo} value={campo}>{campo}</option>)}
+                </select>
+              </label>
+            ))}
+        </div>
+      </div>
+      <div className="visao-topo" style={{ marginTop: 16 }}>
+        <h3>3. Pré-visualização</h3>
+        <button className="btn-salvar" disabled={!dados.length} onClick={importar}>
+          ⬆ Importar</button>
+      </div>
       <div className="painel">
-        <input ref={ref} type="file" accept=".csv" hidden
-          onChange={(e) => { if (e.target.files?.[0]) importar(e.target.files[0]); }} />
-        <button className="btn-salvar" onClick={() => ref.current?.click()}>
-          ⬆ Importar CSV de pessoas</button>
         {erro && <p className="erro">{erro}</p>}
         {resultado && <p className="delta">{resultado}</p>}
+        {dados.length === 0
+          ? <p className="vazio">Nada para pré-visualizar. Carregue um CSV e mapeie ao menos nome e documento.</p>
+          : (
+            <div className="grade-wrap">
+              <table className="grade">
+                <thead><tr>{cabecalho.map((c, i) =>
+                  <th key={i}>{c} → {mapa[i] ?? 'ignorar'}</th>)}</tr></thead>
+                <tbody>
+                  {dados.slice(0, 50).map((cols, i) => (
+                    <tr key={i}>{cabecalho.map((_, j) =>
+                      <td key={j}>{cols[j] ?? ''}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="subtitulo">{dados.length} linha(s) para importar.</p>
+            </div>
+          )}
       </div>
     </main>
   );
