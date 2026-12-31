@@ -58,6 +58,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
   const [acesso, setAcesso] = useState<{ email: string; ativo: boolean } | null>(null);
   const [atendido, setAtendido] = useState({ suportes: [] as string[], diagnostico: '', responsavel: '' });
   const [buscaResp, setBuscaResp] = useState<{ id: string; nome: string }[]>([]);
+  const [voluntario, setVoluntario] = useState({ area: '', dias: [] as string[], de: '', ate: '' });
 
   useEffect(() => {
     if (!supabase || !vinculo) return;
@@ -97,6 +98,17 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       suportes: at.tipos_suporte ?? at.suportes ?? [],
       diagnostico: at.diagnostico ?? '', responsavel: at.responsavel ?? '',
     });
+    const { data: vo } = await supabase!.from('voluntarios').select('*')
+      .eq('pessoa_id', p.id).maybeSingle();
+    if (vo) {
+      const disp = String(vo.disponibilidade ?? '');
+      const horas = disp.match(/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/);
+      setVoluntario({
+        area: vo.area_interesse ?? '',
+        dias: ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].filter((d) => disp.includes(d)),
+        de: horas?.[1] ?? '', ate: horas?.[2] ?? '',
+      });
+    }
     if (f) setFunc({
       cargo: f.cargo ?? '', vinculo: f.tipo_contrato ?? 'CLT',
       admissao: f.admissao ?? '', jornada: String(f.jornada ?? '44'),
@@ -181,6 +193,16 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         : supabase!.from('atendidos').insert({ pessoa_id: editando.id, ...corpo });
       const rA = await gravarA(completoA);
       if (rA.error) await gravarA(conhecidoA);
+    }
+    if (tiposSel.includes('voluntario')) {
+      const disp = [voluntario.dias.join(','),
+        voluntario.de && voluntario.ate ? `${voluntario.de}-${voluntario.ate}` : '']
+        .filter(Boolean).join(' ');
+      const corpoV = { area_interesse: voluntario.area || null, disponibilidade: disp || null };
+      const { data: existeV } = await supabase!.from('voluntarios')
+        .select('pessoa_id').eq('pessoa_id', editando.id).maybeSingle();
+      if (existeV) await supabase!.from('voluntarios').update(corpoV).eq('pessoa_id', editando.id);
+      else await supabase!.from('voluntarios').insert({ pessoa_id: editando.id, ...corpoV });
     }
     for (const f of FINALIDADES_LGPD) {
       if (Boolean(consent[f]) !== Boolean(consentOriginal[f])) {
@@ -536,6 +558,31 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                       {buscaResp.map((r) => <option key={r.id} value={r.nome} />)}
                     </datalist>
                   </div>
+                </>
+              ) : abaTipo === 'voluntario' ? (
+                <>
+                  <div className="campos" style={{ gridTemplateColumns: '1fr' }}>
+                    <label>Área de atuação<input value={voluntario.area}
+                      onChange={(e) => setVoluntario({ ...voluntario, area: e.target.value })} /></label>
+                  </div>
+                  <label style={{ display: 'grid', gap: 10, fontWeight: 600, marginTop: 14 }}>Disponibilidade
+                    <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontWeight: 400 }}>
+                      {['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((d) => (
+                        <label key={d} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          <input type="checkbox" checked={voluntario.dias.includes(d)}
+                            onChange={() => setVoluntario({ ...voluntario,
+                              dias: voluntario.dias.includes(d)
+                                ? voluntario.dias.filter((x) => x !== d)
+                                : [...voluntario.dias, d] })} /> {d}</label>
+                      ))}
+                    </span>
+                    <span style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 400 }}>
+                      <input type="time" value={voluntario.de} style={{ width: 140 }}
+                        onChange={(e) => setVoluntario({ ...voluntario, de: e.target.value })} />
+                      até
+                      <input type="time" value={voluntario.ate} style={{ width: 140 }}
+                        onChange={(e) => setVoluntario({ ...voluntario, ate: e.target.value })} />
+                    </span></label>
                 </>
               ) : (
                 <p className="subtitulo">Detalhes de {ROTULO[abaTipo] ?? abaTipo} entram na paridade deste tipo.</p>
