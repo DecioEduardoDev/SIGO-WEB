@@ -78,6 +78,21 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
 
   const coletores = [...new Set(paradas.map((p) => p.coletorNome))];
 
+  function reordenar(de: number, para: number) {
+    if (de === para || para < 0 || para >= paradas.length) return;
+    const nova = [...paradas];
+    const [item] = nova.splice(de, 1);
+    nova.splice(para, 0, item);
+    setParadas(nova);
+    localStorage.setItem(`sigo-rota-${data}`,
+      JSON.stringify(nova.map((p) => p.id)));
+    const sb = supabase;
+    if (sb) nova.forEach((p, idx) => {
+      sb.from('coletas').update({ ordem_rota: idx + 1 })
+        .eq('id', p.id).then(() => undefined);
+    });
+  }
+
   function mover(i: number, direcao: -1 | 1) {
     const j = i + direcao;
     if (j < 0 || j >= paradas.length) return;
@@ -99,7 +114,7 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
   return (
     <main className="pagina">
       <h2>Rota / Mapa</h2>
-      <p className="subtitulo">Coletas pendentes até a data, agrupadas por coletor e ordenadas por endereço.</p>
+      <p className="subtitulo">Coletas pendentes até a data. Arraste as linhas (⠿) para movimentar e customizar a ordem da rota.</p>
       <div className="painel">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
           <label style={{ display: 'grid', gap: 4, fontWeight: 600 }}>Data
@@ -117,7 +132,16 @@ export default function Rota({ vinculo }: { vinculo: Vinculo | null }) {
               <th>Valor</th><th>Status</th><th>Ordem</th></tr></thead>
             <tbody>
               {paradas.map((p, i) => (
-                <tr key={p.id}><td>{i + 1}</td><td>{p.coletorNome}</td>
+                <tr key={p.id} draggable
+                  onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    reordenar(Number(e.dataTransfer.getData('text/plain')), i);
+                  }}
+                  style={{ cursor: 'grab' }}
+                  title="Arraste para movimentar na rota">
+                  <td>⠿ {i + 1}</td><td>{p.coletorNome}</td>
                   <td><b>{p.doadorNome}</b></td><td>{p.endereco}</td>
                   <td>{brl(p.valor)}</td>
                   <td><span className="selo-status">{p.status.replace('_', ' ')}</span></td>
