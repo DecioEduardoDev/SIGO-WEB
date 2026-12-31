@@ -28,12 +28,21 @@ export const ROTULO_PERFIL: Record<string, string> = {
 // vínculos ativos do usuário, com empresa/unidade embutidas.
 export async function carregarVinculos(userId: string): Promise<Vinculo[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('usuarios_empresas')
     .select('empresa_id, perfil, pessoa_id, unidade_id, empresas(nome), unidades(nome, codigo)')
     .eq('user_id', userId)
     .eq('ativo', true);
-  if (error) throw new Error('Não foi possível carregar seu vínculo. Tente novamente.');
+  if (error) {
+    // Reserva igual à do desktop: consulta simples, nomes por id.
+    const simples = await supabase
+      .from('usuarios_empresas')
+      .select('empresa_id, perfil, pessoa_id, unidade_id')
+      .eq('user_id', userId)
+      .eq('ativo', true);
+    if (simples.error) throw new Error(`vínculo: ${simples.error.message}`);
+    data = simples.data as typeof data;
+  }
   type Linha = {
     empresa_id: string; perfil: Perfil; pessoa_id: string | null; unidade_id: string | null;
     empresas: { nome: string } | null; unidades: { nome: string; codigo: string } | null;

@@ -10,7 +10,12 @@ function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [erro, setErro] = useState(() => new URLSearchParams(window.location.search).has('sem-vinculo') ? 'Seu login não tem vínculo ativo com nenhuma empresa. Fale com o administrador.' : '');
+  const [erro, setErro] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.has('sem-vinculo')) return 'Seu login não tem vínculo ativo com nenhuma empresa. Fale com o administrador.';
+    if (q.get('erro')) return `Login aceito, mas a sessão não carregou: ${q.get('erro')}`;
+    return '';
+  });
   const [carregando, setCarregando] = useState(false);
 
   async function entrar(e: React.FormEvent) {
@@ -78,8 +83,8 @@ function Shell() {
           return;
         }
         setVinculo(vinculos[0]);
-      } catch {
-        navigate('/login');
+      } catch (e) {
+        navigate(`/login?erro=${encodeURIComponent(e instanceof Error ? e.message : 'sessão')}`);
         return;
       }
       setCarregandoSessao(false);
@@ -343,7 +348,12 @@ function TrocarSenha() {
   const navigate = useNavigate();
   const [nova, setNova] = useState('');
   const [confirma, setConfirma] = useState('');
-  const [erro, setErro] = useState(() => new URLSearchParams(window.location.search).has('sem-vinculo') ? 'Seu login não tem vínculo ativo com nenhuma empresa. Fale com o administrador.' : '');
+  const [erro, setErro] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.has('sem-vinculo')) return 'Seu login não tem vínculo ativo com nenhuma empresa. Fale com o administrador.';
+    if (q.get('erro')) return `Login aceito, mas a sessão não carregou: ${q.get('erro')}`;
+    return '';
+  });
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     if (nova.length < 10) { setErro('A senha precisa de pelo menos 10 caracteres.'); return; }
