@@ -246,3 +246,6 @@ table.grade tr:hover td { background: var(--primary-soft); }
 @media (max-width:900px){ .resumo-func{grid-template-columns:1fr 1fr;} }
 
 .link-senha { background:none; border:0; color:var(--primary); font-weight:600; padding:4px; }
+
+table.grade th { cursor: pointer; user-select: none; }
+table.grade th:hover { color: var(--teal, #2dd4bf); }

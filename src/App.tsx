@@ -441,7 +441,41 @@ export default function App() {
       }
     }
     document.addEventListener('keydown', aoTeclar);
-    return () => document.removeEventListener('keydown', aoTeclar);
+    // Ordenação por coluna em todos os grids (clique no cabeçalho)
+    function aoClicar(e: MouseEvent) {
+      const th = (e.target as HTMLElement).closest('table.grade th');
+      if (!th) return;
+      const tabela = th.closest('table')!;
+      const indice = [...th.parentElement!.children].indexOf(th);
+      const corpo = tabela.querySelector('tbody');
+      if (!corpo) return;
+      const linhas = [...corpo.querySelectorAll('tr')]
+        .filter((l) => l.children.length > 1);
+      const crescente = th.getAttribute('data-ordem') !== 'asc';
+      tabela.querySelectorAll('th').forEach((h) => {
+        h.removeAttribute('data-ordem');
+        h.textContent = (h.textContent ?? '').replace(/ [▲▼]$/, '');
+      });
+      th.setAttribute('data-ordem', crescente ? 'asc' : 'desc');
+      th.textContent = `${th.textContent} ${crescente ? '▲' : '▼'}`;
+      const valor = (l: Element) => {
+        const texto = (l.children[indice]?.textContent ?? '').trim();
+        const numero = Number(texto.replace(/[^0-9,.-]/g, '')
+          .replace(/\.(?=\d{3})/g, '').replace(',', '.'));
+        return texto.match(/[0-9]/) && !Number.isNaN(numero) ? numero : texto.toLowerCase();
+      };
+      linhas.sort((x, y) => {
+        const vx = valor(x); const vy = valor(y);
+        const cmp = typeof vx === 'number' && typeof vy === 'number'
+          ? vx - vy : String(vx).localeCompare(String(vy), 'pt-BR');
+        return crescente ? cmp : -cmp;
+      }).forEach((l) => corpo.appendChild(l));
+    }
+    document.addEventListener('click', aoClicar);
+    return () => {
+      document.removeEventListener('keydown', aoTeclar);
+      document.removeEventListener('click', aoClicar);
+    };
   }, []);
   return (
     <Routes>
