@@ -73,8 +73,15 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
 
   useEffect(() => {
     if (!supabase || !vinculo) return;
-    supabase.from('setores').select('id,nome').eq('empresa_id', vinculo.empresaId)
-      .then(({ data }) => setSetores(Object.fromEntries((data ?? []).map((x) => [x.id, x.nome]))));
+    (async () => {
+      let { data } = await supabase.from('setores').select('id,nome')
+        .eq('empresa_id', vinculo.empresaId).eq('ativo', true).order('nome');
+      if (!data?.length) {
+        ({ data } = await supabase.from('setores').select('id,nome')
+          .eq('ativo', true).order('nome'));
+      }
+      setSetores(Object.fromEntries((data ?? []).map((x) => [x.id, x.nome])));
+    })();
   }, [vinculo]);
 
   async function abrirEdicao(p: Pessoa) {
