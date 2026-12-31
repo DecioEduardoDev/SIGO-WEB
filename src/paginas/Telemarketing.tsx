@@ -185,6 +185,24 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
     carregarLotes();
   }
 
+  async function excluirLote(l: Lote) {
+    if (!supabase) return;
+    if (vinculo?.perfil !== 'admin') {
+      setErro('Excluir lote é só para o administrador.'); return;
+    }
+    if (l.pendentes !== l.total) {
+      setErro('Este lote já tem ligações registradas e não pode ser excluído.'); return;
+    }
+    if (!window.confirm(`Excluir o lote ${l.nome} com ${l.total} contato(s) sem ligações?`)) return;
+    const { error: erroItens } = await supabase.from('lotes_telemarketing_itens')
+      .delete().eq('lote_id', l.id);
+    if (erroItens) { setErro(`Não foi possível excluir: ${erroItens.message}`); return; }
+    const { error } = await supabase.from('lotes_telemarketing')
+      .delete().eq('id', l.id);
+    if (error) { setErro(`Não foi possível excluir: ${error.message}`); return; }
+    setMsg('Lote excluído.'); carregarLotes();
+  }
+
   async function registrarLigacao() {
     if (!supabase || !vinculo || !ligacao) return;
     if (resultado.efetivada && resultado.situacao === 'promessa') {
@@ -391,7 +409,13 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
                     ? new Date(`${l.data_referencia}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
                   <td>{l.total}</td><td>{l.pendentes}</td>
                   <td><span className="selo-status">{l.status}</span></td>
-                  <td className="acoes"><button title="Abrir fila">☎</button></td>
+                  <td className="acoes">
+                    <button title="Abrir fila">☎</button>
+                    {vinculo?.perfil === 'admin' && l.pendentes === l.total && (
+                      <button title="Excluir lote (sem ligações)" className="perigo"
+                        onClick={(e) => { e.stopPropagation(); excluirLote(l); }}>🗑</button>
+                    )}
+                  </td>
                 </tr>
               ))}
               {lotes.length === 0 &&
