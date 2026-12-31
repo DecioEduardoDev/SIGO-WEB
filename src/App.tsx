@@ -676,6 +676,9 @@ function TrocarSenha() {
         <label>Confirmar senha<input type="password" required value={confirma} onChange={(e) => setConfirma(e.target.value)} autoComplete="new-password" /></label>
         {erro && <p className="erro">{erro}</p>}
         <button className="btn-entrar">Salvar e entrar</button>
+        <button type="button" className="btn-claro"
+          onClick={async () => { await supabase?.auth.signOut(); navigate('/login'); }}>
+          Sair e entrar com outro usuário</button>
         <footer>{COPYRIGHT}<br /><span className="build">build {__BUILD_STAMP__}</span></footer>
       </form>
     </main>
