@@ -9,6 +9,7 @@ import Usuarios from './paginas/Usuarios';
 import Localidades from './paginas/Localidades';
 import Promessas from './paginas/Promessas';
 import Telemarketing from './paginas/Telemarketing';
+import Recebidas from './paginas/Recebidas';
 
 const COPYRIGHT = '© UberSys · ubersys.com.br';
 
@@ -186,7 +187,8 @@ function Shell() {
           <Route path="/localidades" element={<Localidades vinculo={vinculo} />} />
           <Route path="/promessas" element={<Promessas vinculo={vinculo} />} />
           <Route path="/telemarketing" element={<Telemarketing vinculo={vinculo} />} />
-          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades' && m.rota !== '/promessas' && m.rota !== '/telemarketing').map((m) => (
+          <Route path="/recebidas" element={<Recebidas vinculo={vinculo} />} />
+          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades' && m.rota !== '/promessas' && m.rota !== '/telemarketing' && m.rota !== '/recebidas').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
         </Routes>
