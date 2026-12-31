@@ -372,6 +372,25 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
       const obj = (data ?? {}) as { dashboard?: Record<string, number>; serie_mensal?: { rotulo: string; valor: number }[] };
       setD(obj.dashboard ?? {});
       setSerie(obj.serie_mensal ?? []);
+      // Conversão com a MESMA data dos dois lados (data da ligação):
+      // promessas geradas no período ÷ contatos trabalhados no período.
+      (async () => {
+        const fimDia = `${fim}T23:59:59`;
+        const [{ count: promessas }, { count: contatos }] = await Promise.all([
+          supabase!.from('doacoes').select('id', { count: 'exact', head: true })
+            .eq('empresa_id', vinculo.empresaId).eq('origem', 'telemarketing')
+            .neq('status', 'cancelado')
+            .gte('criado_em', inicio).lte('criado_em', fimDia),
+          supabase!.from('lotes_telemarketing_itens')
+            .select('id', { count: 'exact', head: true })
+            .eq('empresa_id', vinculo.empresaId).gt('tentativas', 0)
+            .gte('atualizado_em', inicio).lte('atualizado_em', fimDia),
+        ]);
+        setD((antes) => ({ ...(antes ?? {}),
+          telemarketing_contatos: contatos ?? 0,
+          conversao_percentual: contatos
+            ? Math.min(100, (promessas ?? 0) / contatos * 100) : 0 }));
+      })();
     });
   }, [vinculo, periodo]);
   const v = (k: string) => Number(d?.[k] ?? 0);
