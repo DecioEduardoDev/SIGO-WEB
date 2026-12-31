@@ -41,7 +41,18 @@ export default function Recebidas({ vinculo }: { vinculo: Vinculo | null }) {
 
   async function baixar(d: Doacao) {
     if (!supabase) return;
-    if (!window.confirm(`Confirmar recebimento de ${brl(d.valor)} de ${d.doadorNome}?`)) return;
+    if (vinculo?.perfil !== 'admin') {
+      setErro('Baixa manual é só para o administrador, com a senha dele.'); return;
+    }
+    const senha = window.prompt(
+      `Baixa manual de ${brl(d.valor)} de ${d.doadorNome}.\nDigite a senha do administrador para confirmar:`);
+    if (!senha) return;
+    const { data: sess } = await supabase.auth.getSession();
+    const email = sess.session?.user.email;
+    if (!email) { setErro('Sessão expirada. Faça login novamente.'); return; }
+    const { error: erroSenha } = await supabase.auth
+      .signInWithPassword({ email, password: senha });
+    if (erroSenha) { setErro('Senha do administrador incorreta. Baixa não realizada.'); return; }
     const { error } = await supabase.from('doacoes')
       .update({ status: 'pago', pago_em: new Date().toISOString() }).eq('id', d.id);
     if (error) { setErro(`Baixa não gravada: ${error.message}`); return; }
@@ -52,7 +63,7 @@ export default function Recebidas({ vinculo }: { vinculo: Vinculo | null }) {
     <main className="pagina">
       <h2>Recebidas</h2>
       <p className="subtitulo">{aba === 'pago'
-        ? 'Doações recebidas — nascem do resultado da coleta'
+        ? 'Doações recebidas — nascem da coleta (baixa manual só com senha do administrador)'
         : 'Promessas aguardando a coleta'}
         {' '}· {visiveis.length} registro(s) · total {brl(total)}</p>
       <div className="abas">
@@ -81,7 +92,12 @@ export default function Recebidas({ vinculo }: { vinculo: Vinculo | null }) {
                     : (d.vencimento
                       ? new Date(`${d.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : '—')}</td>
                   <td><span className="selo-status">{d.status}</span></td>
-                  <td className="acoes"></td>
+                  <td className="acoes">
+                    {aba === 'aberto' && vinculo?.perfil === 'admin' && (
+                      <button title="Baixa manual (senha do administrador)"
+                        onClick={() => baixar(d)}>✓</button>
+                    )}
+                  </td>
                 </tr>
               ))}
               {visiveis.length === 0 &&
