@@ -625,11 +625,16 @@ function TrocarSenha() {
   });
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
-    if (nova.length < 10) { setErro('A senha precisa de pelo menos 10 caracteres.'); return; }
+    if (nova.length < 10 || !/[A-Z]/.test(nova) || !/[a-z]/.test(nova)
+      || !/[0-9]/.test(nova) || !/[^A-Za-z0-9]/.test(nova)) {
+      setErro('A senha precisa de pelo menos 10 caracteres, com maiúscula, '
+        + 'minúscula, número e símbolo (ex.: Sigo@2026x).');
+      return;
+    }
     if (nova !== confirma) { setErro('As senhas não conferem.'); return; }
     if (!supabase) return;
     const { error } = await supabase.auth.updateUser({ password: nova, data: { trocar_senha: false } });
-    if (error) { setErro('Não foi possível trocar a senha. Tente novamente.'); return; }
+    if (error) { setErro(`Não foi possível trocar a senha: ${error.message}`); return; }
     navigate('/');
   }
   return (
