@@ -50,7 +50,7 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
   async function cadastrar() {
     if (!supabase || !vinculo || !novo.trim()) return;
     const nome = novo.trim().toUpperCase();
-    const corpo = aba === 'setores'
+    const corpo: Record<string, unknown> = aba === 'setores'
       ? { nome, empresa_id: vinculo.empresaId, ativo: true }
       : { nome, ativo: true };
     const { error } = await supabase.from(aba).insert(corpo);
