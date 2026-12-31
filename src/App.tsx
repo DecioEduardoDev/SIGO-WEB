@@ -20,6 +20,7 @@ import Fiscal from './paginas/Fiscal';
 import Agenda from './paginas/Agenda';
 import Farmacia from './paginas/Farmacia';
 import Relatorios from './paginas/Relatorios';
+import { PortalAdmin, Chat, Importacao, Logs, Configuracoes } from './paginas/Sistema';
 
 const COPYRIGHT = '© UberSys · ubersys.com.br';
 
@@ -209,7 +210,12 @@ function Shell() {
           <Route path="/farmacia" element={<Farmacia vinculo={vinculo} />} />
           <Route path="/relatorios" element={<Relatorios vinculo={vinculo} />} />
           <Route path="/fabrica" element={<Relatorios vinculo={vinculo} />} />
-          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades' && m.rota !== '/promessas' && m.rota !== '/telemarketing' && m.rota !== '/recebidas' && m.rota !== '/coleta' && m.rota !== '/bordero' && m.rota !== '/rota' && m.rota !== '/financeiro' && m.rota !== '/comissoes' && m.rota !== '/estoque' && m.rota !== '/fiscal' && m.rota !== '/agenda' && m.rota !== '/farmacia' && m.rota !== '/relatorios' && m.rota !== '/fabrica').map((m) => (
+          <Route path="/portal-admin" element={<PortalAdmin vinculo={vinculo} />} />
+          <Route path="/chat" element={<Chat vinculo={vinculo} />} />
+          <Route path="/importacao" element={<Importacao vinculo={vinculo} />} />
+          <Route path="/logs" element={<Logs vinculo={vinculo} />} />
+          <Route path="/configuracoes" element={<Configuracoes vinculo={vinculo} />} />
+          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades' && m.rota !== '/promessas' && m.rota !== '/telemarketing' && m.rota !== '/recebidas' && m.rota !== '/coleta' && m.rota !== '/bordero' && m.rota !== '/rota' && m.rota !== '/financeiro' && m.rota !== '/comissoes' && m.rota !== '/estoque' && m.rota !== '/fiscal' && m.rota !== '/agenda' && m.rota !== '/farmacia' && m.rota !== '/relatorios' && m.rota !== '/fabrica' && m.rota !== '/portal-admin' && m.rota !== '/chat' && m.rota !== '/importacao' && m.rota !== '/logs' && m.rota !== '/configuracoes').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
         </Routes>
