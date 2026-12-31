@@ -37,6 +37,25 @@ export default function Comissoes({ vinculo }: { vinculo: Vinculo | null }) {
     };
     for (const d of pagas ?? []) somar(d.operador_user_id, 'Telemarketing', d.valor);
     for (const c of coletas ?? []) somar(c.coletor_user_id, 'Coleta', c.valor);
+    // Supervisores também comissionam: base da equipe inteira
+    const { data: sups } = await supabase.from('usuarios_empresas')
+      .select('user_id,perfil').eq('empresa_id', vinculo.empresaId)
+      .eq('ativo', true)
+      .in('perfil', ['supervisor_telemarketing', 'supervisor_coleta']);
+    const totalTele = (pagas ?? []).reduce((s2, d) => s2 + Number(d.valor), 0);
+    const totalColeta = (coletas ?? []).reduce((s2, c) => s2 + Number(c.valor), 0);
+    for (const sup of sups ?? []) {
+      if (sup.perfil === 'supervisor_telemarketing' && totalTele > 0) {
+        base[`Supervisor telemarketing:${sup.user_id}`] = {
+          nome: sup.user_id, papel: 'Supervisor telemarketing',
+          base: totalTele, qtd: (pagas ?? []).length };
+      }
+      if (sup.perfil === 'supervisor_coleta' && totalColeta > 0) {
+        base[`Supervisor coleta:${sup.user_id}`] = {
+          nome: sup.user_id, papel: 'Supervisor coleta',
+          base: totalColeta, qtd: (coletas ?? []).length };
+      }
+    }
     const userIds = [...new Set(Object.keys(base).map((k) => k.split(':')[1]))];
     if (userIds.length) {
       const { data: vincs } = await supabase.from('usuarios_empresas')
