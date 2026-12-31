@@ -47,7 +47,19 @@ export async function carregarVinculos(userId: string): Promise<Vinculo[]> {
     empresa_id: string; perfil: Perfil; pessoa_id: string | null; unidade_id: string | null;
     empresas: { nome: string } | null; unidades: { nome: string; codigo: string } | null;
   };
-  return ((data ?? []) as unknown as Linha[]).map((l) => ({
+  const linhas = (data ?? []) as unknown as Linha[];
+  // Nomes por id quando o embed não veio (consulta reserva).
+  for (const l of linhas) {
+    if (!l.empresas?.nome) {
+      const { data: emp } = await supabase.from('empresas').select('nome').eq('id', l.empresa_id).maybeSingle();
+      if (emp) l.empresas = emp as { nome: string };
+    }
+    if (l.unidade_id && !l.unidades?.nome) {
+      const { data: uni } = await supabase.from('unidades').select('nome, codigo').eq('id', l.unidade_id).maybeSingle();
+      if (uni) l.unidades = uni as { nome: string; codigo: string };
+    }
+  }
+  return linhas.map((l) => ({
     empresaId: l.empresa_id,
     empresaNome: l.empresas?.nome ?? 'Empresa',
     unidadeId: l.unidade_id,

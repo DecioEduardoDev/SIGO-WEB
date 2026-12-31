@@ -151,7 +151,7 @@ function Shell() {
           </span>
         </header>
         <Routes>
-          <Route path="/" element={<VisaoGeral />} />
+          <Route path="/" element={<VisaoGeral vinculo={vinculo} />} />
           {MODULOS.filter((m) => m.rota !== '/').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
@@ -175,8 +175,7 @@ function intervalo(p: Periodo): [string, string] {
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v: number) => Math.round(v).toLocaleString('pt-BR');
 
-function VisaoGeral() {
-  const vinculo = useOutletContext<Vinculo | null>();
+function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
   const [periodo, setPeriodo] = useState<Periodo>('mes');
   const [d, setD] = useState<Record<string, number> | null>(null);
   const [serie, setSerie] = useState<{ rotulo: string; valor: number }[]>([]);
