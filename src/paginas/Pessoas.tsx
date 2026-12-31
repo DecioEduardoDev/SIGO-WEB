@@ -14,6 +14,12 @@ const TIPOS: [string, string][] = [
   ['funcionario', 'Funcionários'], ['voluntario', 'Voluntários'],
   ['prestador_fornecedor', 'Prestadores/Fornecedores'], ['profissional', 'Profissionais'],
 ];
+const FINALIDADES_LGPD = [
+  'Contato para campanhas de doação',
+  'Envio de comprovantes fiscais',
+  'Divulgação de eventos',
+  'Compartilhamento de resultados anuais',
+];
 const ROTULO: Record<string, string> = Object.fromEntries(TIPOS.slice(1).map(([k, v]) => [k, v.replace(/s$/, '')]));
 
 const ROTULOS_CORROMPIDOS = ['cpf *', 'cnpj *', 'nome social', 'nome *', 'cpf', 'cnpj'];
@@ -38,6 +44,12 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     natureza: 'PF', setor_id: '', logradouro: '', numero: '', complemento: '',
     bairro: '', cep: '', cidade: '', uf: '' });
   const [msg, setMsg] = useState('');
+  const [tiposSel, setTiposSel] = useState<string[]>([]);
+  const [abaTipo, setAbaTipo] = useState('doador');
+  const [doador, setDoador] = useState({ status: 'novo', aceita_contato: true });
+  const [consent, setConsent] = useState<Record<string, boolean>>({});
+  const [consentOriginal, setConsentOriginal] = useState<Record<string, boolean>>({});
+  const [consentData, setConsentData] = useState('');
 
   useEffect(() => {
     if (!supabase || !vinculo) return;
@@ -55,8 +67,21 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       bairro: '', cep: '', cidade: '', uf: '' };
     setForm(base);
     if (!supabase) return;
-    const { data } = await supabase.from('pessoas')
-      .select('endereco, natureza_juridica').eq('id', p.id).maybeSingle();
+    setTiposSel(p.tipos ?? []);
+    setAbaTipo((p.tipos ?? [])[0] ?? 'doador');
+    const [{ data }, { data: doa }, { data: cons }] = await Promise.all([
+      supabase.from('pessoas').select('endereco, natureza_juridica').eq('id', p.id).maybeSingle(),
+      supabase.from('doadores').select('aceita_contato').eq('pessoa_id', p.id).maybeSingle(),
+      supabase.from('consentimentos').select('finalidade,concedido,registrado_em')
+        .eq('pessoa_id', p.id).order('registrado_em', { ascending: false }).limit(200),
+    ]);
+    setDoador({ status: 'novo', aceita_contato: doa?.aceita_contato ?? true });
+    const mapa: Record<string, boolean> = {}; let dataUlt = '';
+    for (const c of cons ?? []) {
+      if (!(c.finalidade in mapa)) { mapa[c.finalidade] = c.concedido; if (!dataUlt) dataUlt = c.registrado_em; }
+    }
+    setConsent(mapa); setConsentOriginal(mapa);
+    setConsentData(dataUlt ? new Date(dataUlt).toLocaleDateString('pt-BR') : '');
     const end = (data?.endereco ?? {}) as Record<string, string>;
     setForm({ ...base,
       natureza: data?.natureza_juridica === 'PJ' || data?.natureza_juridica === 'juridica' ? 'PJ' : base.natureza,
@@ -70,6 +95,7 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     if (!form.nome.trim()) { setErro('Informe o nome completo / razão social.'); return; }
     const mai = (v: string) => v.trim().toUpperCase();
     const { error } = await supabase.from('pessoas').update({
+      tipos: tiposSel,
       nome: mai(form.nome),
       nome_social: form.nome_social.trim() ? mai(form.nome_social) : null,
       email: form.email.trim() || null,
@@ -81,7 +107,23 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         cep: form.cep.replace(/\D/g, ''), cidade: mai(form.cidade), uf: mai(form.uf) },
     }).eq('id', editando.id);
     if (error) { setErro(`Não foi possível salvar: ${error.message}`); return; }
-    setLista((l) => l.map((p) => p.id === editando.id ? { ...p, nome: mai(form.nome),
+    if (tiposSel.includes('doador')) {
+      const { data: existe } = await supabase.from('doadores')
+        .select('pessoa_id').eq('pessoa_id', editando.id).maybeSingle();
+      if (existe) await supabase.from('doadores')
+        .update({ aceita_contato: doador.aceita_contato }).eq('pessoa_id', editando.id);
+      else await supabase.from('doadores')
+        .insert({ pessoa_id: editando.id, aceita_contato: doador.aceita_contato });
+    }
+    for (const f of FINALIDADES_LGPD) {
+      if (Boolean(consent[f]) !== Boolean(consentOriginal[f])) {
+        await supabase.from('consentimentos').insert({
+          empresa_id: vinculo?.empresaId, pessoa_id: editando.id,
+          finalidade: f, concedido: Boolean(consent[f]), canal: 'web',
+        });
+      }
+    }
+    setLista((l) => l.map((p) => p.id === editando.id ? { ...p, tipos: tiposSel, nome: mai(form.nome),
       nome_social: form.nome_social.trim() ? mai(form.nome_social) : null,
       email: form.email || null, celular: form.celular || null,
       telefone: form.telefone || null, setor_id: form.setor_id || null } : p));
@@ -252,6 +294,70 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
               </div>
             </div>
           </div>
+          <div className="painel" style={{ marginTop: 16 }}>
+            <div className="grafico-titulo">Tipos de pessoa</div>
+            <div className="chips">
+              {TIPOS.slice(1).map(([k, v]) => {
+                const ativo = tiposSel.includes(k);
+                return (
+                  <button key={k} className={ativo ? 'chip ativo' : 'chip'}
+                    onClick={() => {
+                      const novo = ativo ? tiposSel.filter((t) => t !== k) : [...tiposSel, k];
+                      setTiposSel(novo);
+                      if (!ativo) setAbaTipo(k);
+                    }}>{ativo ? '✓ ' : ''}{v.replace(/s$/, '')}</button>
+                );
+              })}
+            </div>
+          </div>
+          {tiposSel.length > 0 && (
+            <div className="painel" style={{ marginTop: 16 }}>
+              <div className="grafico-titulo">Detalhes por tipo</div>
+              <div className="abas" style={{ marginTop: 0 }}>
+                {tiposSel.map((t) => (
+                  <button key={t} className={abaTipo === t ? 'aba ativa' : 'aba'}
+                    onClick={() => setAbaTipo(t)}>{ROTULO[t] ?? t}</button>
+                ))}
+              </div>
+              {abaTipo === 'doador' ? (
+                <>
+                  <div className="edicao-grade" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                    <div className="campos" style={{ gridTemplateColumns: '1fr', margin: 0 }}>
+                      <label>Status
+                        <select value={doador.status}
+                          onChange={(e) => setDoador({ ...doador, status: e.target.value })}>
+                          <option value="novo">novo</option>
+                          <option value="ativo">ativo</option>
+                          <option value="inativo">inativo</option>
+                          <option value="suspenso">suspenso</option>
+                        </select></label>
+                    </div>
+                    <div className="toggle-box">
+                      <div><b>Aceita contato</b>
+                        <div className="ajuda">Permite ligações, e-mails e visitas.</div></div>
+                      <button className={doador.aceita_contato ? 'switch ligado' : 'switch'}
+                        onClick={() => setDoador({ ...doador, aceita_contato: !doador.aceita_contato })}
+                        aria-label="Aceita contato"><span /></button>
+                    </div>
+                  </div>
+                  <div className="lgpd-box">
+                    <b>Consentimento LGPD</b>
+                    {FINALIDADES_LGPD.map((f) => (
+                      <div key={f} className="lgpd-linha">
+                        <span>{f}</span>
+                        <button className={consent[f] ? 'switch ligado' : 'switch'}
+                          onClick={() => setConsent({ ...consent, [f]: !consent[f] })}
+                          aria-label={f}><span /></button>
+                      </div>
+                    ))}
+                    {consentData && <div className="ajuda">Registrado em {consentData}</div>}
+                  </div>
+                </>
+              ) : (
+                <p className="subtitulo">Detalhes de {ROTULO[abaTipo] ?? abaTipo} entram na paridade deste tipo.</p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </main>

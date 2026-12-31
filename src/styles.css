@@ -222,3 +222,19 @@ table.grade tr:hover td { background: var(--primary-soft); }
   box-shadow:var(--shadow-elevated); }
 .modal-fechar { float:right; background:transparent; border:0; color:var(--muted-foreground);
   font-size:16px; }
+
+.chips { display:flex; gap:10px; flex-wrap:wrap; }
+.chip { border:1px solid var(--border); background:transparent; color:var(--muted-foreground);
+  border-radius:10px; padding:9px 18px; font-weight:600; }
+.chip.ativo { border-color:var(--primary); color:var(--primary); background:var(--primary-soft); }
+.toggle-box { display:flex; justify-content:space-between; align-items:center; gap:14px;
+  border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+.switch { width:46px; height:26px; border-radius:999px; border:0; background:var(--muted);
+  position:relative; flex:none; }
+.switch span { position:absolute; top:3px; left:3px; width:20px; height:20px;
+  border-radius:999px; background:#fff; transition:left .15s; }
+.switch.ligado { background:var(--primary); }
+.switch.ligado span { left:23px; }
+.lgpd-box { border:1px solid var(--border); border-radius:12px; padding:16px; margin-top:16px;
+  display:grid; gap:12px; }
+.lgpd-linha { display:flex; justify-content:space-between; align-items:center; gap:14px; }
