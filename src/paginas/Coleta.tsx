@@ -10,11 +10,11 @@ interface Coleta { id: string; doacao_id: string; doador_pessoa_id: string;
   coletorNome: string }
 const brl = (v: number) => Number(v).toLocaleString('pt-BR',
   { style: 'currency', currency: 'BRL' });
-const STATUS = ['pendente', 'em_rota', 'coletado', 'nao_encontrado',
+const STATUS = ['reatribuir', 'pendente', 'em_rota', 'coletado', 'nao_encontrado',
   'recusado', 'reagendado', 'cancelado'];
 
 export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
-  const [status, setStatus] = useState('pendente');
+  const [status, setStatus] = useState('reatribuir');
   const [busca, setBusca] = useState('');
   const [lista, setLista] = useState<Coleta[]>([]);
   const [coletores, setColetores] = useState<{ user_id: string; nome: string }[]>([]);
@@ -25,10 +25,18 @@ export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
   async function carregar() {
     if (!supabase || !vinculo) return;
     const [{ data, error }, { data: cols }] = await Promise.all([
-      supabase.from('coletas')
-        .select('id,doacao_id,doador_pessoa_id,coletor_user_id,valor,forma,status,agendada_para')
-        .eq('empresa_id', vinculo.empresaId).eq('status', status)
-        .order('agendada_para').limit(300),
+      (() => {
+        let q = supabase.from('coletas')
+          .select('id,doacao_id,doador_pessoa_id,coletor_user_id,valor,forma,status,agendada_para')
+          .eq('empresa_id', vinculo.empresaId);
+        // Não efetivadas até 23:59 do dia: pendentes/em rota de
+        // dias anteriores ficam para o supervisor reatribuir.
+        q = status === 'reatribuir'
+          ? q.in('status', ['pendente', 'em_rota'])
+              .lt('agendada_para', new Date().toISOString().slice(0, 10))
+          : q.eq('status', status);
+        return q.order('agendada_para').limit(300);
+      })(),
       supabase.from('usuarios_empresas').select('user_id,pessoa_id')
         .eq('empresa_id', vinculo.empresaId).eq('ativo', true)
         .in('perfil', ['coletor', 'supervisor_coleta']),
@@ -124,11 +132,12 @@ export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
   return (
     <main className="pagina">
       <h2>Coleta</h2>
-      <p className="subtitulo">Coletas das promessas — atribua o coletor e registre o resultado.</p>
+      <p className="subtitulo">Coletas das promessas — atribua o coletor e registre o resultado.
+        Coletas não efetivadas até 23:59 ficam em <b>Reatribuir</b> para o supervisor no dia seguinte.</p>
       <div className="abas">
         {STATUS.map((s) => (
           <button key={s} className={status === s ? 'aba ativa' : 'aba'}
-            onClick={() => setStatus(s)}>{s.replace('_', ' ')}</button>
+            onClick={() => setStatus(s)}>{s === 'reatribuir' ? '⚠ Reatribuir (dia anterior)' : s.replace('_', ' ')}</button>
         ))}
       </div>
       <div className="painel">
