@@ -13,6 +13,7 @@ import Recebidas from './paginas/Recebidas';
 import Coleta from './paginas/Coleta';
 import Bordero from './paginas/Bordero';
 import Rota from './paginas/Rota';
+import { Vales } from './paginas/Vales';
 import Financeiro from './paginas/Financeiro';
 import Comissoes from './paginas/Comissoes';
 import Estoque from './paginas/Estoque';
@@ -208,6 +209,7 @@ function Shell() {
           <Route path="/coleta" element={<Coleta vinculo={vinculo} />} />
           <Route path="/bordero" element={<Bordero vinculo={vinculo} />} />
           <Route path="/rota" element={<Rota vinculo={vinculo} />} />
+          <Route path="/vales" element={<Vales vinculo={vinculo} />} />
           <Route path="/financeiro" element={<Financeiro vinculo={vinculo} />} />
           <Route path="/comissoes" element={<Comissoes vinculo={vinculo} />} />
           <Route path="/estoque" element={<Estoque vinculo={vinculo} />} />
@@ -221,7 +223,7 @@ function Shell() {
           <Route path="/importacao" element={<Importacao vinculo={vinculo} />} />
           <Route path="/logs" element={<Logs vinculo={vinculo} />} />
           <Route path="/configuracoes" element={<Configuracoes vinculo={vinculo} />} />
-          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades' && m.rota !== '/promessas' && m.rota !== '/telemarketing' && m.rota !== '/recebidas' && m.rota !== '/coleta' && m.rota !== '/bordero' && m.rota !== '/rota' && m.rota !== '/financeiro' && m.rota !== '/comissoes' && m.rota !== '/estoque' && m.rota !== '/fiscal' && m.rota !== '/agenda' && m.rota !== '/farmacia' && m.rota !== '/relatorios' && m.rota !== '/fabrica' && m.rota !== '/portal-admin' && m.rota !== '/chat' && m.rota !== '/importacao' && m.rota !== '/logs' && m.rota !== '/configuracoes').map((m) => (
+          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades' && m.rota !== '/promessas' && m.rota !== '/telemarketing' && m.rota !== '/recebidas' && m.rota !== '/coleta' && m.rota !== '/bordero' && m.rota !== '/rota' && m.rota !== '/vales' && m.rota !== '/financeiro' && m.rota !== '/comissoes' && m.rota !== '/estoque' && m.rota !== '/fiscal' && m.rota !== '/agenda' && m.rota !== '/farmacia' && m.rota !== '/relatorios' && m.rota !== '/fabrica' && m.rota !== '/portal-admin' && m.rota !== '/chat' && m.rota !== '/importacao' && m.rota !== '/logs' && m.rota !== '/configuracoes').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
         </Routes>
@@ -339,8 +341,15 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
           .eq('beneficiario_user_id', meuId)
           .eq('situacao', 'pago')
           .gte('pago_em', inicio).lte('pago_em', fimDia).limit(1000);
+        const { data: valesRecebidos } = await supabase!.from('vales')
+          .select('valor,ciencia_em')
+          .eq('empresa_id', vinculo.empresaId)
+          .eq('solicitante_user_id', meuId).eq('status', 'recebido')
+          .gte('ciencia_em', inicio).lte('ciencia_em', fimDia).limit(1000);
         const jaPago = (pagas ?? [])
-          .reduce((s, c) => s + Number(c.valor), 0);
+            .reduce((s, c) => s + Number(c.valor), 0)
+          + (valesRecebidos ?? [])
+            .reduce((s, c) => s + Number(c.valor), 0);
         setD((antes) => {
           const recebido = Number(antes?.arrecadacao_valor ?? 0);
           const previsao = Math.max(0, recebido * percentual / 100 - jaPago);

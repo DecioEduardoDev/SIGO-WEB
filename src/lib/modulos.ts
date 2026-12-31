@@ -23,6 +23,7 @@ export const MODULOS: Modulo[] = [
   { rota: '/recebidas', nome: 'Recebidas', grupo: 'Captação', perfis: [...GESTAO,'financeiro','supervisor_telemarketing'], fase: 3 },
   { rota: '/coleta', nome: 'Coleta', grupo: 'Coleta', perfis: [...GESTAO,'supervisor_coleta','coletor'], fase: 4 },
   { rota: '/rota', nome: 'Rota / Mapa', grupo: 'Coleta', perfis: [...GESTAO,'supervisor_coleta','coletor'], fase: 4 },
+  { rota: '/vales', nome: 'Vales', grupo: 'Coleta', perfis: [...GESTAO,'supervisor_coleta','coletor','financeiro'], fase: 4 },
   { rota: '/bordero', nome: 'Borderô / Depósito', grupo: 'Coleta', perfis: [...GESTAO,'financeiro','supervisor_coleta'], fase: 4 },
   { rota: '/financeiro', nome: 'Financeiro', grupo: 'Financeiro', perfis: [...GESTAO,'financeiro','auditor'], fase: 5 },
   { rota: '/comissoes', nome: 'Comissões', grupo: 'Financeiro', perfis: [...GESTAO,'financeiro'], fase: 5 },
