@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
 import { mascaraTelefone, mascaraTelefoneDigitando } from '../lib/formato';
@@ -60,6 +61,12 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
   const [buscaResp, setBuscaResp] = useState<{ id: string; nome: string }[]>([]);
   const [voluntario, setVoluntario] = useState({ area: '', dias: [] as string[], de: '', ate: '' });
   const [prestador, setPrestador] = useState({ tipo: 'prestador', especialidade: '' });
+  const [dependentes, setDependentes] = useState<{ id: string; nome: string;
+    parentesco: string | null; data_nascimento: string | null;
+    documento_mascara: string | null }[]>([]);
+  const [novoDep, setNovoDep] = useState({ nome: '', parentesco: 'Filho(a)', data_nascimento: '' });
+  const [historico, setHistorico] = useState<{ id: string; acao: string;
+    criado_em: string; detalhes: unknown }[]>([]);
 
   useEffect(() => {
     if (!supabase || !vinculo) return;
@@ -92,6 +99,14 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       supabase!.from('usuarios_empresas').select('ativo').eq('pessoa_id', p.id).maybeSingle(),
     ]);
     setQtdDependentes(qtdDep ?? 0);
+    const [{ data: deps }, { data: logs }] = await Promise.all([
+      supabase!.from('funcionario_dependentes')
+        .select('id,nome,parentesco,data_nascimento,documento_mascara')
+        .eq('funcionario_id', p.id).order('nome'),
+      supabase!.from('logs_auditoria').select('id,acao,criado_em,detalhes')
+        .eq('registro_id', p.id).order('criado_em', { ascending: false }).limit(50),
+    ]);
+    setDependentes(deps ?? []); setHistorico(logs ?? []);
     setAcesso(vinc ? { email: p.email ?? '—', ativo: vinc.ativo } : null);
     const { data: at } = await supabase!.from('atendidos').select('*')
       .eq('pessoa_id', p.id).maybeSingle();
@@ -260,7 +275,27 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       setErro('');
       setLista((data ?? []) as Pessoa[]);
     }, 300);
-    return () => clearTimeout(t);
+    async function adicionarDependente() {
+    if (!supabase || !editando || !vinculo || !novoDep.nome.trim()) return;
+    const { data, error } = await supabase.from('funcionario_dependentes').insert({
+      funcionario_id: editando.id, empresa_id: vinculo.empresaId,
+      nome: novoDep.nome.trim().toUpperCase(), parentesco: novoDep.parentesco,
+      data_nascimento: novoDep.data_nascimento || null,
+    }).select('id,nome,parentesco,data_nascimento,documento_mascara').single();
+    if (error) { setErro(`Não foi possível cadastrar dependente: ${error.message}`); return; }
+    setDependentes((d) => [...d, data]); setQtdDependentes((q) => q + 1);
+    setNovoDep({ nome: '', parentesco: 'Filho(a)', data_nascimento: '' });
+    setMsg('Dependente cadastrado.');
+  }
+  async function removerDependente(id: string, nome: string) {
+    if (!supabase || !window.confirm(`Remover o dependente ${nome}?`)) return;
+    const { error } = await supabase.from('funcionario_dependentes').delete().eq('id', id);
+    if (error) { setErro(`Não foi possível remover: ${error.message}`); return; }
+    setDependentes((d) => d.filter((x) => x.id !== id));
+    setQtdDependentes((q) => Math.max(0, q - 1));
+  }
+
+  return () => clearTimeout(t);
   }, [vinculo, busca, tipo]);
 
   return (
@@ -527,15 +562,73 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                     </>
                   )}
                   {subAbaFunc === 'dependentes' && (
-                    <p className="subtitulo">{qtdDependentes} dependente(s) cadastrado(s). A grade de dependentes entra na próxima etapa desta aba.</p>
+                    <>
+                      <div className="campos" style={{ gridTemplateColumns: '2fr 1fr 1fr auto', alignItems: 'end' }}>
+                        <label>Nome do dependente<input value={novoDep.nome}
+                          onChange={(e) => setNovoDep({ ...novoDep, nome: e.target.value })} /></label>
+                        <label>Parentesco
+                          <select value={novoDep.parentesco}
+                            onChange={(e) => setNovoDep({ ...novoDep, parentesco: e.target.value })}>
+                            {['Filho(a)', 'Cônjuge', 'Pai', 'Mãe', 'Outro'].map((v) =>
+                              <option key={v}>{v}</option>)}
+                          </select></label>
+                        <label>Nascimento<input type="date" value={novoDep.data_nascimento}
+                          onChange={(e) => setNovoDep({ ...novoDep, data_nascimento: e.target.value })} /></label>
+                        <button className="btn-salvar" onClick={adicionarDependente}>＋ Cadastrar</button>
+                      </div>
+                      <div className="grade-wrap" style={{ marginTop: 14 }}>
+                        <table className="grade">
+                          <thead><tr><th>Nome</th><th>Parentesco</th><th>Nascimento</th><th>Documento</th><th></th></tr></thead>
+                          <tbody>
+                            {dependentes.map((d) => (
+                              <tr key={d.id}>
+                                <td><b>{d.nome}</b></td>
+                                <td><span className="selo-tipo">{d.parentesco ?? '—'}</span></td>
+                                <td>{d.data_nascimento
+                                  ? new Date(`${d.data_nascimento}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
+                                <td>{d.documento_mascara ?? '—'}</td>
+                                <td className="acoes">
+                                  <button title="Remover" className="perigo"
+                                    onClick={() => removerDependente(d.id, d.nome)}>🗑</button>
+                                </td>
+                              </tr>
+                            ))}
+                            {dependentes.length === 0 &&
+                              <tr><td colSpan={5} className="vazio">Nenhum dependente cadastrado.</td></tr>}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
                   {subAbaFunc === 'acesso' && (
-                    <p className="subtitulo">{acesso
-                      ? `Acesso ${acesso.ativo ? 'ativo' : 'bloqueado'} — ${acesso.email}. Gerencie em Usuários.`
-                      : 'Sem usuário de acesso vinculado. Criar login entra na etapa de Usuários.'}</p>
+                    <div className="campos" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                      <label>E-mail de acesso<input readOnly value={acesso?.email ?? 'Sem acesso'} /></label>
+                      <label>Status<input readOnly value={acesso ? (acesso.ativo ? 'Ativo' : 'Bloqueado') : '—'} /></label>
+                      <p className="subtitulo" style={{ gridColumn: '1 / -1' }}>
+                        {acesso
+                          ? <>Perfil, unidade e bloqueio deste login são gerenciados em{' '}
+                              <Link to="/usuarios">Usuários</Link>.</>
+                          : 'Este funcionário ainda não tem login. Criar acesso (senha inicial definida por você, troca obrigatória no 1º acesso) entra na etapa da Edge Function criar-usuario.'}
+                      </p>
+                    </div>
                   )}
                   {subAbaFunc === 'historico' && (
-                    <p className="subtitulo">Histórico do funcionário entra com a auditoria.</p>
+                    <div className="grade-wrap">
+                      <table className="grade">
+                        <thead><tr><th>Data/hora</th><th>Ação</th><th>Detalhes</th></tr></thead>
+                        <tbody>
+                          {historico.map((h) => (
+                            <tr key={h.id}>
+                              <td>{new Date(h.criado_em).toLocaleString('pt-BR')}</td>
+                              <td><span className="selo-tipo">{h.acao}</span></td>
+                              <td>{h.detalhes ? JSON.stringify(h.detalhes).slice(0, 120) : '—'}</td>
+                            </tr>
+                          ))}
+                          {historico.length === 0 &&
+                            <tr><td colSpan={3} className="vazio">Sem alterações registradas para este cadastro.</td></tr>}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </>
               ) : abaTipo === 'atendido' ? (
