@@ -397,8 +397,10 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
         const recebidoGeral = (promessasPeriodo ?? [])
           .filter((p) => p.status === 'pago')
           .reduce((s, p) => s + Number(p.valor), 0);
-        const abertas = (promessasPeriodo ?? [])
-          .filter((p) => p.status === 'aberto');
+        const { data: abertasTodas } = await supabase!.from('doacoes')
+          .select('valor').eq('empresa_id', vinculo.empresaId)
+          .eq('origem', 'telemarketing').eq('status', 'aberto').limit(10000);
+        const abertas = abertasTodas ?? [];
         setD((antes) => ({ ...(antes ?? {}),
           promessas_abertas_qtd: abertas.length,
           promessas_abertas_valor: abertas
