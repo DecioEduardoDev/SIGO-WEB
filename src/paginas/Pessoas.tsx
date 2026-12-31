@@ -356,7 +356,14 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
             exigir_troca: acessoForm.exigirTroca },
         });
         if (erroRed || !red?.ok) {
-          setErro(`Não foi possível redefinir: ${red?.erro ?? erroRed?.message ?? 'a função ainda não foi republicada no Supabase'}`);
+          let detalhe = red?.erro ?? '';
+          if (!detalhe && erroRed) {
+            try {
+              const corpo = await (erroRed as { context?: Response }).context?.json();
+              detalhe = corpo?.erro ?? '';
+            } catch { /* mantém genérico */ }
+          }
+          setErro(`Não foi possível redefinir: ${detalhe || erroRed?.message || 'a função ainda não foi republicada no Supabase'}`);
           return;
         }
         setAcessoForm((a) => ({ ...a, senha: '', confirmar: '' }));
