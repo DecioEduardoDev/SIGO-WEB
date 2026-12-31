@@ -249,7 +249,14 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
         ? supabase!.from('funcionarios').update(corpo).eq('pessoa_id', editando.id)
         : supabase!.from('funcionarios').insert({ pessoa_id: editando.id, ...corpo });
       const r1 = await gravar(completo);
-      if (r1.error) await gravar(conhecido);
+      if (r1.error) {
+        const r2 = await gravar(conhecido);
+        // Comissão gravada à parte para não se perder no reserva
+        const r3 = await gravar({ comissao_tipo: func.comissao_tipo,
+          comissao_valor: num(func.comissao_valor) });
+        if (r2.error || r3.error)
+          setErro(`Funcionário: ${(r3.error ?? r2.error)?.message}`);
+      }
     }
     if (tiposSel.includes('atendido')) {
       const completoA: Record<string, unknown> = {
