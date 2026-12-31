@@ -325,7 +325,14 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
         }
         // Previsão de comissão: recebido no período × % cadastrado,
         // descontando o que já foi pago no período.
-        const percentual = Number(minha?.percentual ?? 0);
+        let percentual = Number(minha?.percentual ?? 0);
+        if (!percentual && vinculo.pessoaId) {
+          const { data: func } = await supabase!.from('funcionarios')
+            .select('comissao_tipo,comissao_valor')
+            .eq('pessoa_id', vinculo.pessoaId).limit(1);
+          if (func?.[0]?.comissao_tipo !== 'fixo')
+            percentual = Number(func?.[0]?.comissao_valor ?? 0);
+        }
         const { data: pagas } = await supabase!.from('comissoes')
           .select('valor,situacao,pago_em')
           .eq('empresa_id', vinculo.empresaId)
