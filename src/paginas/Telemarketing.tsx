@@ -180,6 +180,8 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
       })));
     if (erroItens) { setErro(`Lote criado, mas a fila falhou: ${erroItens.message}`); return; }
     setMsg(`Lote automático gerado para ${operadorNome}: ${escolhidos.length} doador(es), nenhum contatado nos últimos 30 dias.`);
+    setAuto({ operador: '', quantidade: '50', setor_id: '' });
+    setNovoLote({ nome: '', setor_id: '', data: '' });
     carregarLotes();
   }
 
