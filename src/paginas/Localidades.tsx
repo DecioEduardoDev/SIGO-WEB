@@ -16,6 +16,7 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
   const [lista, setLista] = useState<Linha[]>([]);
   const [novo, setNovo] = useState('');
   const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
+  const [editando, setEditando] = useState<{ id: string; nome: string } | null>(null);
 
   async function carregar() {
     if (!supabase || !vinculo) return;
@@ -58,6 +59,15 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
     setNovo(''); setMsg('Cadastrado.'); carregar();
   }
 
+  async function salvarEdicao() {
+    if (!supabase || !editando || !editando.nome.trim()) return;
+    const nome = editando.nome.trim().toUpperCase();
+    const { error } = await supabase.from(aba).update({ nome }).eq('id', editando.id);
+    if (error) { setErro(`Não foi possível salvar: ${error.message}`); return; }
+    setLista((x) => x.map((i) => i.id === editando.id ? { ...i, nome } : i));
+    setEditando(null); setMsg('Salvo.');
+  }
+
   async function alternar(l: Linha) {
     if (!supabase) return;
     if (!window.confirm(`${l.ativo ? 'Inativar' : 'Reativar'} ${l.nome}?`)) return;
@@ -93,9 +103,22 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
             <tbody>
               {visiveis.map((l) => (
                 <tr key={l.id}>
-                  <td><b>{l.nome}</b></td><td>{l.extra}</td>
+                  <td>{editando?.id === l.id
+                    ? <input autoFocus value={editando.nome} style={{ width: '100%' }}
+                        onChange={(e) => setEditando({ ...editando, nome: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') salvarEdicao();
+                          if (e.key === 'Escape') setEditando(null); }} />
+                    : <b>{l.nome}</b>}</td><td>{l.extra}</td>
                   <td><span className="selo-status">{l.ativo ? 'Ativo' : 'Inativo'}</span></td>
                   <td className="acoes">
+                    {editando?.id === l.id ? (
+                      <>
+                        <button title="Salvar" onClick={salvarEdicao}>✓</button>
+                        <button title="Cancelar" onClick={() => setEditando(null)}>✕</button>
+                      </>
+                    ) : (
+                      <button title="Editar" onClick={() => setEditando({ id: l.id, nome: l.nome })}>✎</button>
+                    )}
                     <button title={l.ativo ? 'Inativar' : 'Reativar'}
                       className={l.ativo ? 'perigo' : ''} onClick={() => alternar(l)}>
                       {l.ativo ? '🗑' : '✓'}</button>
