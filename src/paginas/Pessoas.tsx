@@ -275,7 +275,10 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
       setErro('');
       setLista((data ?? []) as Pessoa[]);
     }, 300);
-    async function adicionarDependente() {
+    return () => clearTimeout(t);
+  }, [vinculo, busca, tipo]);
+
+  async function adicionarDependente() {
     if (!supabase || !editando || !vinculo || !novoDep.nome.trim()) return;
     const { data, error } = await supabase.from('funcionario_dependentes').insert({
       funcionario_id: editando.id, empresa_id: vinculo.empresaId,
@@ -294,9 +297,6 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
     setDependentes((d) => d.filter((x) => x.id !== id));
     setQtdDependentes((q) => Math.max(0, q - 1));
   }
-
-  return () => clearTimeout(t);
-  }, [vinculo, busca, tipo]);
 
   return (
     <main className="pagina">
