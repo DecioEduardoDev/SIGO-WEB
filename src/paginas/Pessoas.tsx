@@ -764,9 +764,14 @@ export default function Pessoas({ vinculo }: { vinculo: Vinculo | null }) {
                                 <b>{acesso ? 'Redefinir senha' : 'Senha inicial'}</b>
                                 <span style={{ display: 'flex', gap: 8 }}>
                                   <button className="btn-exportar" onClick={() => {
-                                    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-                                    const senha = Array.from(crypto.getRandomValues(new Uint8Array(12)),
+                                    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#$%&*';
+                                    let senha = Array.from(crypto.getRandomValues(new Uint8Array(12)),
                                       (n) => chars[n % chars.length]).join('');
+                                    // Política do projeto: maiúscula, minúscula, número e símbolo
+                                    if (!/[A-Z]/.test(senha)) senha = 'A' + senha.slice(1);
+                                    if (!/[a-z]/.test(senha)) senha = senha.slice(0, 1) + 'a' + senha.slice(2);
+                                    if (!/[0-9]/.test(senha)) senha = senha.slice(0, 2) + '7' + senha.slice(3);
+                                    if (!/[@#$%&*]/.test(senha)) senha = senha.slice(0, 11) + '@';
                                     setAcessoForm({ ...acessoForm, senha, confirmar: senha, mostrarSenha: true });
                                   }}>↻ Gerar senha forte</button>
                                 </span>
