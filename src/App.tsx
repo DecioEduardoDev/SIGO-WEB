@@ -15,6 +15,8 @@ import Bordero from './paginas/Bordero';
 import Rota from './paginas/Rota';
 import Financeiro from './paginas/Financeiro';
 import Comissoes from './paginas/Comissoes';
+import Estoque from './paginas/Estoque';
+import Fiscal from './paginas/Fiscal';
 
 const COPYRIGHT = '© UberSys · ubersys.com.br';
 
@@ -198,7 +200,9 @@ function Shell() {
           <Route path="/rota" element={<Rota vinculo={vinculo} />} />
           <Route path="/financeiro" element={<Financeiro vinculo={vinculo} />} />
           <Route path="/comissoes" element={<Comissoes vinculo={vinculo} />} />
-          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades' && m.rota !== '/promessas' && m.rota !== '/telemarketing' && m.rota !== '/recebidas' && m.rota !== '/coleta' && m.rota !== '/bordero' && m.rota !== '/rota' && m.rota !== '/financeiro' && m.rota !== '/comissoes').map((m) => (
+          <Route path="/estoque" element={<Estoque vinculo={vinculo} />} />
+          <Route path="/fiscal" element={<Fiscal vinculo={vinculo} />} />
+          {MODULOS.filter((m) => m.rota !== '/' && m.rota !== '/pessoas' && m.rota !== '/unidades' && m.rota !== '/usuarios' && m.rota !== '/localidades' && m.rota !== '/promessas' && m.rota !== '/telemarketing' && m.rota !== '/recebidas' && m.rota !== '/coleta' && m.rota !== '/bordero' && m.rota !== '/rota' && m.rota !== '/financeiro' && m.rota !== '/comissoes' && m.rota !== '/estoque' && m.rota !== '/fiscal').map((m) => (
             <Route key={m.rota} path={m.rota} element={<Pagina titulo={m.nome} texto={`Módulo previsto na Fase ${m.fase}. Paridade com o desktop será validada antes da virada.`} />} />
           ))}
         </Routes>
