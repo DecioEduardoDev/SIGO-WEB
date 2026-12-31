@@ -150,6 +150,32 @@ export default function Fiscal({ vinculo }: { vinculo: Vinculo | null }) {
     setDetalhe(null);
   }
 
+  async function excluirNota(n: Nota) {
+    if (!supabase || !vinculo) return;
+    if (vinculo.perfil !== 'admin') {
+      setErro('Exclusão de nota é só para o administrador.'); return;
+    }
+    if (!window.confirm(
+      `Excluir a nota ${n.numero ?? ''} de ${brl(n.valor_total)}? ` +
+      'As contas a pagar abertas dela também serão excluídas.')) return;
+    const { data: sess } = await supabase.auth.getSession();
+    await supabase.from('logs_auditoria').insert({
+      empresa_id: vinculo.empresaId, tabela: 'notas_fiscais',
+      registro_id: n.id, acao: 'exclusao_nota_fiscal',
+      detalhes: { numero: n.numero, serie: n.serie, chave: n.chave,
+        valor_total: n.valor_total, tipo: n.tipo,
+        excluido_por: sess.session?.user.id ?? null,
+        excluido_em: new Date().toISOString() },
+    });
+    await supabase.from('contas_pagar').delete()
+      .eq('nota_fiscal_id', n.id).eq('status', 'aberto');
+    const { error } = await supabase.from('notas_fiscais')
+      .delete().eq('id', n.id);
+    if (error) { setErro(`Nota não excluída: ${error.message}`); return; }
+    setMsg('Nota excluída e registrada em log de auditoria.');
+    carregar();
+  }
+
   return (
     <main className="pagina">
       <div className="visao-topo">
@@ -168,7 +194,7 @@ export default function Fiscal({ vinculo }: { vinculo: Vinculo | null }) {
         <div className="grade-wrap">
           <table className="grade">
             <thead><tr><th>Número</th><th>Série</th><th>Tipo</th><th>Direção</th>
-              <th>Valor</th><th>Emissão</th><th>Status</th><th>Chave</th></tr></thead>
+              <th>Valor</th><th>Emissão</th><th>Status</th><th>Chave</th><th></th></tr></thead>
             <tbody>
               {lista.map((n) => (
                 <tr key={n.id} onClick={() => abrirDetalhe(n)} style={{ cursor: 'pointer' }}>
@@ -179,10 +205,16 @@ export default function Fiscal({ vinculo }: { vinculo: Vinculo | null }) {
                     ? new Date(`${n.emissao.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
                   <td><span className="selo-status">{n.status ?? '—'}</span></td>
                   <td style={{ fontSize: 11 }}>{n.chave ?? '—'}</td>
+                  <td className="acoes">
+                    {vinculo?.perfil === 'admin' && (
+                      <button title="Excluir nota (admin, com log)"
+                        onClick={(e) => { e.stopPropagation(); excluirNota(n); }}>🗑</button>
+                    )}
+                  </td>
                 </tr>
               ))}
               {lista.length === 0 &&
-                <tr><td colSpan={8} className="vazio">Nenhuma nota fiscal registrada.</td></tr>}
+                <tr><td colSpan={9} className="vazio">Nenhuma nota fiscal registrada.</td></tr>}
             </tbody>
           </table>
         </div>
