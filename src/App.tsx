@@ -252,6 +252,55 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
   useEffect(() => {
     if (!supabase || !vinculo) return;
     const [inicio, fim] = intervalo(periodo);
+    // Coletor/operador: indicadores só dele (RLS não libera o BI geral)
+    if (['coletor', 'operador_telemarketing'].includes(vinculo.perfil)) {
+      (async () => {
+        const { data: sess } = await supabase!.auth.getSession();
+        const meuId = sess.session?.user.id ?? '';
+        const fimDia = `${fim}T23:59:59`;
+        if (vinculo.perfil === 'coletor') {
+          const { data: cols, error } = await supabase!.from('coletas')
+            .select('valor,status,agendada_para,realizada_em')
+            .eq('empresa_id', vinculo.empresaId)
+            .eq('coletor_user_id', meuId).limit(10000);
+          if (error) { setErro(`Não foi possível carregar os indicadores: ${error.message}`); return; }
+          const noPeriodo = (cols ?? []).filter((c) =>
+            (c.realizada_em ?? c.agendada_para ?? '') >= inicio
+            && (c.realizada_em ?? c.agendada_para ?? '') <= fimDia);
+          const coletadas = noPeriodo.filter((c) => c.status === 'coletado');
+          const pendentes = (cols ?? []).filter((c) =>
+            ['pendente', 'em_rota'].includes(c.status));
+          setD({
+            atendimentos_qtd: coletadas.length,
+            promessas_abertas_qtd: pendentes.length,
+            promessas_abertas_valor: pendentes.reduce((s, c) => s + Number(c.valor), 0),
+            arrecadacao_valor: coletadas.reduce((s, c) => s + Number(c.valor), 0),
+            arrecadacao_qtd: coletadas.length,
+          });
+        } else {
+          const { data: promessas, error } = await supabase!.from('doacoes')
+            .select('valor,status,criado_em,pago_em')
+            .eq('empresa_id', vinculo.empresaId)
+            .eq('operador_user_id', meuId)
+            .gte('criado_em', inicio).lte('criado_em', fimDia).limit(10000);
+          if (error) { setErro(`Não foi possível carregar os indicadores: ${error.message}`); return; }
+          const abertas = (promessas ?? []).filter((p) => p.status === 'aberto');
+          const pagas = (promessas ?? []).filter((p) => p.status === 'pago');
+          setD({
+            atendimentos_qtd: (promessas ?? []).length,
+            promessas_abertas_qtd: abertas.length,
+            promessas_abertas_valor: abertas.reduce((s, p) => s + Number(p.valor), 0),
+            arrecadacao_valor: pagas.reduce((s, p) => s + Number(p.valor), 0),
+            arrecadacao_qtd: pagas.length,
+            conversao_percentual: (promessas ?? []).length
+              ? pagas.length / (promessas ?? []).length * 100 : 0,
+            telemarketing_contatos: (promessas ?? []).length,
+          });
+        }
+        setErro('');
+      })();
+      return;
+    }
     supabase.rpc('bi_relatorios', {
       _empresa_id: vinculo.empresaId, _inicio: inicio, _fim: fim,
       _unidade_id: vinculo.unidadeId,
@@ -280,7 +329,9 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
       <div className="visao-topo">
         <div>
           <h2>Visão geral</h2>
-          <p className="subtitulo">Indicadores consolidados da associação — entradas, saídas, atendimentos e distribuição.</p>
+          <p className="subtitulo">{['coletor', 'operador_telemarketing'].includes(vinculo?.perfil ?? '')
+            ? 'Seus indicadores no período.'
+            : 'Indicadores consolidados da associação — entradas, saídas, atendimentos e distribuição.'}</p>
         </div>
         <div className="filtros">
           <span className="periodo">
