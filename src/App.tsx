@@ -623,6 +623,19 @@ function TrocarSenha() {
     if (q.get('erro')) return `Login aceito, mas a sessão não carregou: ${q.get('erro')}`;
     return '';
   });
+  useEffect(() => {
+    // Link do e-mail (recuperação): tokens vêm no # da URL
+    const h = new URLSearchParams(window.location.hash.slice(1));
+    const access = h.get('access_token');
+    const refresh = h.get('refresh_token');
+    if (supabase && access && refresh) {
+      supabase.auth.setSession({ access_token: access, refresh_token: refresh })
+        .then(({ error }) => {
+          if (error) setErro(`Link inválido ou expirado: ${error.message}`);
+          else window.history.replaceState(null, '', window.location.pathname);
+        });
+    }
+  }, []);
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     if (nova.length < 10 || !/[A-Z]/.test(nova) || !/[a-z]/.test(nova)
@@ -634,7 +647,12 @@ function TrocarSenha() {
     if (nova !== confirma) { setErro('As senhas não conferem.'); return; }
     if (!supabase) return;
     const { error } = await supabase.auth.updateUser({ password: nova, data: { trocar_senha: false } });
-    if (error) { setErro(`Não foi possível trocar a senha: ${error.message}`); return; }
+    if (error) {
+      setErro(error.message.includes('Auth session missing')
+        ? 'Sessão expirada. Entre com a senha temporária ou peça um novo link em "Esqueci minha senha".'
+        : `Não foi possível trocar a senha: ${error.message}`);
+      return;
+    }
     navigate('/');
   }
   return (
