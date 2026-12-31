@@ -83,31 +83,7 @@ function Login() {
           <label>Senha<input type="password" required value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" /></label>
         )}
         {erro && <p className="erro">{erro}</p>}
-      {extrato && d && (
-        <div className="modal-fundo" onClick={() => setExtrato(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-cab">
-              <h3>Extrato da previsão de comissão</h3>
-              <button className="btn-claro" onClick={() => setExtrato(false)}>✕</button>
-            </div>
-            <table className="grade">
-              <tbody>
-                <tr><td>Recebido no período</td>
-                  <td style={{ textAlign: 'right' }}>{brl(v('arrecadacao_valor'))}</td></tr>
-                <tr><td>Percentual cadastrado</td>
-                  <td style={{ textAlign: 'right' }}>{v('comissoes_pagas_qtd')}%</td></tr>
-                <tr><td>Comissão apurada</td>
-                  <td style={{ textAlign: 'right' }}>{brl(v('arrecadacao_valor') * v('comissoes_pagas_qtd') / 100)}</td></tr>
-                <tr><td>(−) Vales e comissões já pagos</td>
-                  <td style={{ textAlign: 'right' }}>{brl(v('comissao_ja_pago'))}</td></tr>
-                <tr><td><b>Previsão a receber</b></td>
-                  <td style={{ textAlign: 'right' }}><b>{brl(v('comissoes_pagas_valor'))}</b></td></tr>
-              </tbody>
-            </table>
-            <p className="subtitulo">Detalhe dos vales em Vales; fechamentos em Comissões.</p>
-          </div>
-        </div>
-      )}
+      
         {aviso && <p className="delta">{aviso}</p>}
         <button className="btn-entrar" disabled={carregando}>
           {carregando ? 'Aguarde…' : recuperando ? 'Enviar link de redefinição' : 'Entrar'}</button>
@@ -272,11 +248,11 @@ const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curren
 const num = (v: number) => Math.round(v).toLocaleString('pt-BR');
 
 function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
+  const [extrato, setExtrato] = useState(false);
   const [periodo, setPeriodo] = useState<Periodo>('mes');
   const [d, setD] = useState<Record<string, number> | null>(null);
   const [serie, setSerie] = useState<{ rotulo: string; valor: number }[]>([]);
   const [erro, setErro] = useState('');
-  const [extrato, setExtrato] = useState(false);
   useEffect(() => {
     if (!supabase || !vinculo) return;
     const [inicio, fim] = intervalo(periodo);
@@ -468,6 +444,8 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
           </div>
         </div>
       )}
+
+
       <div className="cartoes">
         {cartoes.map((c) => (
           <div key={c.rotulo} className="cartao"
@@ -546,12 +524,7 @@ function Pagina({ titulo, texto }: { titulo: string; texto: string }) {
           <div className="cartoes">
             {cartoes.map((c) => (
               <div key={c.rotulo} className="cartao"
-            onClick={c.rotulo === 'Previsão de comissão'
-              ? () => setExtrato(true) : undefined}
-            style={c.rotulo === 'Previsão de comissão'
-              ? { cursor: 'pointer' } : undefined}
-            title={c.rotulo === 'Previsão de comissão'
-              ? 'Clique para ver o extrato' : undefined}>
+>
                 <div className="cab">
                   <div className="rotulo">{c.rotulo}</div>
                   <div className="icone">{c.icone}</div>
@@ -625,31 +598,6 @@ function TrocarSenha() {
         <label>Nova senha<input type="password" required value={nova} onChange={(e) => setNova(e.target.value)} autoComplete="new-password" /></label>
         <label>Confirmar senha<input type="password" required value={confirma} onChange={(e) => setConfirma(e.target.value)} autoComplete="new-password" /></label>
         {erro && <p className="erro">{erro}</p>}
-      {extrato && d && (
-        <div className="modal-fundo" onClick={() => setExtrato(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-cab">
-              <h3>Extrato da previsão de comissão</h3>
-              <button className="btn-claro" onClick={() => setExtrato(false)}>✕</button>
-            </div>
-            <table className="grade">
-              <tbody>
-                <tr><td>Recebido no período</td>
-                  <td style={{ textAlign: 'right' }}>{brl(v('arrecadacao_valor'))}</td></tr>
-                <tr><td>Percentual cadastrado</td>
-                  <td style={{ textAlign: 'right' }}>{v('comissoes_pagas_qtd')}%</td></tr>
-                <tr><td>Comissão apurada</td>
-                  <td style={{ textAlign: 'right' }}>{brl(v('arrecadacao_valor') * v('comissoes_pagas_qtd') / 100)}</td></tr>
-                <tr><td>(−) Vales e comissões já pagos</td>
-                  <td style={{ textAlign: 'right' }}>{brl(v('comissao_ja_pago'))}</td></tr>
-                <tr><td><b>Previsão a receber</b></td>
-                  <td style={{ textAlign: 'right' }}><b>{brl(v('comissoes_pagas_valor'))}</b></td></tr>
-              </tbody>
-            </table>
-            <p className="subtitulo">Detalhe dos vales em Vales; fechamentos em Comissões.</p>
-          </div>
-        </div>
-      )}
         <button className="btn-entrar">Salvar e entrar</button>
         <footer>{COPYRIGHT}<br /><span className="build">build {__BUILD_STAMP__}</span></footer>
       </form>
