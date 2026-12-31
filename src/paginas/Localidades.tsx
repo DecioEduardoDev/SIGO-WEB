@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Vinculo } from '../lib/sessao';
+import { nomeExibicao } from './Pessoas';
 
 type Aba = 'setores' | 'bairros' | 'cidades' | 'estados' | 'logradouros';
 interface Linha { id: string; nome: string; extra: string; ativo: boolean; bruto: Record<string, unknown> }
@@ -16,6 +17,7 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
   const [lista, setLista] = useState<Linha[]>([]);
   const [novo, setNovo] = useState('');
   const [erro, setErro] = useState(''); const [msg, setMsg] = useState('');
+  const [coletores, setColetores] = useState<{ pessoa_id: string; nome: string }[]>([]);
   const [editando, setEditando] = useState<{ id: string; nome: string;
     detalhe: string } | null>(null);
 
@@ -23,7 +25,7 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
     if (!supabase || !vinculo) return;
     setErro('');
     let q;
-    if (aba === 'setores') q = supabase.from('setores').select('id,nome,ativo')
+    if (aba === 'setores') q = supabase.from('setores').select('id,nome,ativo,coletor_pessoa_id')
       .eq('empresa_id', vinculo.empresaId).order('nome').limit(500);
     else if (aba === 'bairros') q = supabase.from('bairros')
       .select('id,nome,cidade,uf,ativo').order('nome').limit(500);
@@ -35,12 +37,25 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
       .order('nome').limit(500);
     const { data, error } = await q;
     if (error) { setErro(`Não foi possível carregar: ${error.message}`); setLista([]); return; }
+    if (aba === 'setores') {
+      const { data: cols } = await supabase.from('usuarios_empresas')
+        .select('pessoa_id').eq('empresa_id', vinculo.empresaId).eq('ativo', true)
+        .in('perfil', ['coletor', 'supervisor_coleta']);
+      const ids = [...new Set((cols ?? []).map((c) => c.pessoa_id).filter(Boolean))] as string[];
+      if (ids.length) {
+        const { data: ps } = await supabase.from('pessoas')
+          .select('id,nome,nome_social').in('id', ids);
+        setColetores((ps ?? []).map((p) => ({ pessoa_id: p.id,
+          nome: nomeExibicao(p as never) })));
+      }
+    }
     setLista((data ?? []).map((r: Record<string, unknown>) => ({
       id: String(r.id), nome: String(r.nome ?? ''),
       extra: aba === 'bairros' ? `${r.cidade ?? ''}/${r.uf ?? ''}`
         : aba === 'estados' ? `${r.uf ?? ''} · IBGE ${r.codigo_ibge ?? '—'}`
         : aba === 'cidades' ? `IBGE ${r.codigo_ibge ?? '—'}`
-        : aba === 'logradouros' ? `CEP ${r.cep ?? '—'}` : '—',
+        : aba === 'logradouros' ? `CEP ${r.cep ?? '—'}`
+        : aba === 'setores' ? String(r.coletor_pessoa_id ?? '') : '—',
       ativo: r.ativo !== false, bruto: r,
     })));
   }
@@ -116,7 +131,7 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
         {msg && <p className="delta">{msg}</p>}
         <div className="grade-wrap">
           <table className="grade">
-            <thead><tr><th>Nome</th><th>Detalhe</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Nome</th><th>{aba === 'setores' ? 'Coletor responsável' : 'Detalhe'}</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {visiveis.map((l) => (
                 <tr key={l.id}>
@@ -126,7 +141,23 @@ export default function Localidades({ vinculo }: { vinculo: Vinculo | null }) {
                         onKeyDown={(e) => { if (e.key === 'Enter') salvarEdicao();
                           if (e.key === 'Escape') setEditando(null); }} />
                     : <b>{l.nome}</b>}</td>
-                  <td>{editando?.id === l.id && aba !== 'setores'
+                  <td>{aba === 'setores' ? (
+                    <select value={l.extra} title="Coletor responsável pelo setor"
+                      onChange={async (e) => {
+                        if (!supabase) return;
+                        const { error } = await supabase.from('setores')
+                          .update({ coletor_pessoa_id: e.target.value || null })
+                          .eq('id', l.id);
+                        if (error) { setErro(error.message); return; }
+                        setMsg('Coletor responsável do setor salvo.');
+                        setLista((x) => x.map((i) => i.id === l.id
+                          ? { ...i, extra: e.target.value } : i));
+                      }}>
+                      <option value="">Coletor responsável…</option>
+                      {coletores.map((c) =>
+                        <option key={c.pessoa_id} value={c.pessoa_id}>{c.nome}</option>)}
+                    </select>
+                  ) : editando?.id === l.id
                     ? <input value={editando.detalhe} style={{ width: '100%' }}
                         onChange={(e) => setEditando({ ...editando, detalhe: e.target.value })}
                         onKeyDown={(e) => { if (e.key === 'Enter') salvarEdicao();
