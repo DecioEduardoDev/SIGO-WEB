@@ -246,7 +246,7 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
                   <td>{p.vencimento ? new Date(`${p.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
                   <td><span className="selo-tipo">{(p.forma ?? '—').replace('_', ' ')}</span></td>
                   <td>{p.setorNome}</td><td>{p.operadorNome}</td>
-                  <td>{p.coletorNome !== '—' ? p.coletorNome : (
+                  <td>{p.coletorNome !== '—' || !['admin','supervisor_coleta'].includes(vinculo?.perfil ?? '') ? p.coletorNome : (
                     <select defaultValue=""
                       onClick={(e) => e.stopPropagation()}
                       onChange={(e) => atribuirColetor(p, e.target.value)}>

@@ -147,7 +147,7 @@ export default function Coleta({ vinculo }: { vinculo: Vinculo | null }) {
                   <td><span className="selo-tipo">{(c.forma ?? '—').replace('_', ' ')}</span></td>
                   <td>{c.agendada_para
                     ? new Date(`${c.agendada_para}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
-                  <td>{c.coletor_user_id ? c.coletorNome : (
+                  <td>{c.coletor_user_id || !['admin','supervisor_coleta'].includes(vinculo?.perfil ?? '') ? c.coletorNome : (
                     <select defaultValue="" onChange={(e) => atribuir(c, e.target.value)}>
                       <option value="">Atribuir coletor…</option>
                       {coletores.map((col) =>
