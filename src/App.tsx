@@ -41,6 +41,13 @@ function Login() {
 }
 
 function Shell() {
+  const [tema, setTema] = useState<'escuro' | 'claro'>(
+    () => (localStorage.getItem('sigo-tema') as 'escuro' | 'claro') || 'escuro',
+  );
+  useEffect(() => {
+    document.documentElement.dataset.tema = tema;
+    localStorage.setItem('sigo-tema', tema);
+  }, [tema]);
   const [recolhido, setRecolhido] = useState(false);
   const [busca, setBusca] = useState('');
   const navigate = useNavigate();
@@ -87,6 +94,8 @@ function Shell() {
           <span className="homolog">HOMOLOGAÇÃO</span>
           <span className="usuario-box">
             <span className="build">build {__BUILD_STAMP__}</span>
+            <button className="btn-tema" onClick={() => setTema(tema === 'escuro' ? 'claro' : 'escuro')}
+              title="Alternar tema claro/escuro">{tema === 'escuro' ? '☀ Claro' : '☾ Escuro'}</button>
             <span className="usuario-pill">Administrador ▾</span>
             <span className="avatar">A</span>
           </span>

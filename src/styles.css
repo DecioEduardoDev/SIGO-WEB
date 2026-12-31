@@ -150,3 +150,19 @@ table.grade tr:hover td { background: var(--primary-soft); }
 @media (max-width:900px){ .graficos{grid-template-columns:1fr;} }
 .grafico-titulo { font-weight:700; margin-bottom:12px; }
 .vazio { color:var(--muted-foreground); padding:36px 0; text-align:center; }
+
+/* Tema claro (opção do usuário; padrão escuro como no print) */
+:root[data-tema="claro"] {
+  --background: oklch(0.985 0.005 220); --foreground: oklch(0.22 0.04 235);
+  --card: oklch(1 0 0); --primary: oklch(0.52 0.11 195);
+  --primary-foreground: oklch(0.99 0.005 220); --primary-soft: oklch(0.94 0.03 195);
+  --secondary: oklch(0.955 0.015 220); --muted: oklch(0.965 0.01 220);
+  --muted-foreground: oklch(0.5 0.03 235); --accent: oklch(0.94 0.05 25);
+  --accent-foreground: oklch(0.38 0.14 25); --border: oklch(0.92 0.01 220);
+  --sidebar: oklch(0.99 0.005 220); --sidebar-foreground: oklch(0.28 0.04 235);
+  --sidebar-accent: oklch(0.955 0.02 195); --sidebar-accent-foreground: oklch(0.32 0.08 200);
+}
+:root[data-tema="claro"] .shell nav a.active { background: var(--primary); color: var(--primary-foreground); }
+:root[data-tema="claro"] .periodo button.ativo { background: var(--card); color: var(--foreground); box-shadow: var(--shadow-soft); }
+.btn-tema { border:1px solid var(--border); background:var(--card); color:var(--foreground);
+  border-radius:8px; padding:6px 12px; font-weight:600; }
