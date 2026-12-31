@@ -90,8 +90,10 @@ export default function Telemarketing({ vinculo }: { vinculo: Vinculo | null }) 
     if (resultado.situacao === 'promessa') {
       const valor = Number(resultado.valor.replace(',', '.'));
       if (!valor || valor <= 0) { setErro('Informe o valor da promessa.'); return; }
+      const { data: sess } = await supabase.auth.getSession();
       const { error } = await supabase.from('doacoes').insert({
         empresa_id: vinculo.empresaId, doador_pessoa_id: ligacao.pessoa_id,
+        operador_user_id: sess.session?.user.id ?? null,
         valor, forma: resultado.forma, origem: 'telemarketing',
         status: 'aberto', vencimento: resultado.vencimento || null,
         setor_id: loteSel?.setor_id ?? null,

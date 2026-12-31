@@ -7,6 +7,7 @@ interface Promessa {
   id: string; doador_pessoa_id: string; valor: number; forma: string | null;
   origem: string | null; setor_id: string | null; vencimento: string | null;
   status: string; doadorNome: string; setorNome: string;
+  operadorNome: string; coletorNome: string;
 }
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const FORMAS = ['dinheiro', 'pix', 'cartao_credito', 'cartao_debito', 'boleto', 'transferencia'];
@@ -29,7 +30,7 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
     if (!supabase || !vinculo) return;
     const [{ data, error }, { data: sets }] = await Promise.all([
       supabase.from('doacoes')
-        .select('id,doador_pessoa_id,valor,forma,origem,setor_id,vencimento,status')
+        .select('id,doador_pessoa_id,valor,forma,origem,setor_id,vencimento,status,operador_user_id')
         .eq('empresa_id', vinculo.empresaId).eq('status', status)
         .order('vencimento').limit(200),
       supabase.from('setores').select('id,nome')
@@ -45,9 +46,41 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
         .select('id,nome,nome_social').in('id', ids);
       nomes = Object.fromEntries((ps ?? []).map((p) => [p.id, nomeExibicao(p as never)]));
     }
+    // Operador (quem ligou) e coletor vinculado (via coletas)
+    const doacaoIds = (data ?? []).map((d) => d.id);
+    let coletorPorDoacao: Record<string, string> = {};
+    if (doacaoIds.length) {
+      const { data: cols } = await supabase.from('coletas')
+        .select('doacao_id,coletor_user_id').in('doacao_id', doacaoIds);
+      coletorPorDoacao = Object.fromEntries((cols ?? [])
+        .filter((c) => c.coletor_user_id)
+        .map((c) => [c.doacao_id, c.coletor_user_id]));
+    }
+    const userIds = [...new Set([
+      ...(data ?? []).map((d) => d.operador_user_id).filter(Boolean),
+      ...Object.values(coletorPorDoacao),
+    ])] as string[];
+    let nomeUsuario: Record<string, string> = {};
+    if (userIds.length) {
+      const { data: vincs } = await supabase.from('usuarios_empresas')
+        .select('user_id,pessoa_id').eq('empresa_id', vinculo.empresaId)
+        .in('user_id', userIds);
+      const pessoaIds = [...new Set((vincs ?? []).map((v) => v.pessoa_id).filter(Boolean))] as string[];
+      let nomePessoa: Record<string, string> = {};
+      if (pessoaIds.length) {
+        const { data: ps } = await supabase.from('pessoas')
+          .select('id,nome,nome_social').in('id', pessoaIds);
+        nomePessoa = Object.fromEntries((ps ?? []).map((p) => [p.id, nomeExibicao(p as never)]));
+      }
+      nomeUsuario = Object.fromEntries((vincs ?? [])
+        .map((v) => [v.user_id, v.pessoa_id ? (nomePessoa[v.pessoa_id] ?? '—') : '—']));
+    }
     setLista((data ?? []).map((d) => ({ ...d,
       doadorNome: nomes[d.doador_pessoa_id] ?? '—',
-      setorNome: d.setor_id ? (setorNome[d.setor_id] ?? '—') : '—' })));
+      setorNome: d.setor_id ? (setorNome[d.setor_id] ?? '—') : '—',
+      operadorNome: d.operador_user_id ? (nomeUsuario[d.operador_user_id] ?? '—') : '—',
+      coletorNome: coletorPorDoacao[d.id]
+        ? (nomeUsuario[coletorPorDoacao[d.id]] ?? '—') : '—' })));
   }
   useEffect(() => { carregar(); }, [status, vinculo]);
 
@@ -170,7 +203,7 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
         {msg && <p className="delta">{msg}</p>}
         <div className="grade-wrap">
           <table className="grade">
-            <thead><tr><th>Doador</th><th>Valor</th><th>Vencimento</th><th>Forma</th><th>Setor</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Doador</th><th>Valor</th><th>Vencimento</th><th>Forma</th><th>Setor</th><th>Operador</th><th>Coletor</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {visiveis.map((p) => (
                 <tr key={p.id} onClick={() => setSel(p)}>
@@ -178,7 +211,7 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
                   <td>{brl(Number(p.valor))}</td>
                   <td>{p.vencimento ? new Date(`${p.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : '—'}</td>
                   <td><span className="selo-tipo">{(p.forma ?? '—').replace('_', ' ')}</span></td>
-                  <td>{p.setorNome}</td>
+                  <td>{p.setorNome}</td><td>{p.operadorNome}</td><td>{p.coletorNome}</td>
                   <td><span className="selo-status">{p.status}</span></td>
                   <td className="acoes">
                     <button title="Editar" onClick={(e) => { e.stopPropagation(); abrir(p); }}>✎</button>
@@ -190,7 +223,7 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
                 </tr>
               ))}
               {visiveis.length === 0 &&
-                <tr><td colSpan={7} className="vazio">Nenhuma promessa neste status.</td></tr>}
+                <tr><td colSpan={9} className="vazio">Nenhuma promessa neste status.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -207,6 +240,8 @@ export default function Promessas({ vinculo }: { vinculo: Vinculo | null }) {
               <label>Forma<input readOnly value={(sel.forma ?? '—').replace('_', ' ')} /></label>
               <label>Setor<input readOnly value={sel.setorNome} /></label>
               <label>Origem<input readOnly value={sel.origem ?? '—'} /></label>
+              <label>Operador de telemarketing<input readOnly value={sel.operadorNome} /></label>
+              <label>Coletor vinculado<input readOnly value={sel.coletorNome} /></label>
               <label>Status<input readOnly value={sel.status} /></label>
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
