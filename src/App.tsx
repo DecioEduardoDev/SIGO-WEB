@@ -386,7 +386,19 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
             .eq('empresa_id', vinculo.empresaId).gt('tentativas', 0)
             .gte('atualizado_em', inicio).lte('atualizado_em', fimDia),
         ]);
+        const [{ data: promessasPeriodo }] = await Promise.all([
+          supabase!.from('doacoes').select('valor,status')
+            .eq('empresa_id', vinculo.empresaId).eq('origem', 'telemarketing')
+            .neq('status', 'cancelado')
+            .gte('criado_em', inicio).lte('criado_em', fimDia).limit(10000),
+        ]);
+        const metaGeral = (promessasPeriodo ?? [])
+          .reduce((s, p) => s + Number(p.valor), 0);
+        const recebidoGeral = (promessasPeriodo ?? [])
+          .filter((p) => p.status === 'pago')
+          .reduce((s, p) => s + Number(p.valor), 0);
         setD((antes) => ({ ...(antes ?? {}),
+          meta_geral: metaGeral, recebido_geral: recebidoGeral,
           telemarketing_contatos: contatos ?? 0,
           conversao_percentual: contatos
             ? Math.min(100, (promessas ?? 0) / contatos * 100) : 0 }));
@@ -406,7 +418,11 @@ function VisaoGeral({ vinculo }: { vinculo: Vinculo | null }) {
             ? `${brl(v('arrecadacao_valor'))} recebidos · ${(v('arrecadacao_valor') / v('meta_mensal') * 100).toFixed(1).replace('.', ',')}% da meta`
             : 'sem promessas no período') : '' }
       : { rotulo: 'Medicamentos distribuídos', icone: '♡', valor: d ? num(v('medicamentos_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_farmacia_qtd'))} alertas` : '' },
-    { rotulo: 'Bens distribuídos', icone: '▣', valor: d ? num(v('bens_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_estoque_qtd'))} alertas de estoque` : '' },
+    ['coletor', 'operador_telemarketing'].includes(vinculo?.perfil ?? '')
+      ? { rotulo: 'Bens distribuídos', icone: '▣', valor: d ? num(v('bens_distribuidos_qtd')) : '—', delta: d ? `${num(v('alertas_estoque_qtd'))} alertas de estoque` : '' }
+      : { rotulo: 'Recebido em geral', icone: '▣',
+          valor: d ? `${v('meta_geral') > 0 ? (v('recebido_geral') / v('meta_geral') * 100).toFixed(1).replace('.', ',') : '0,0'}%` : '—',
+          delta: d ? `${brl(v('recebido_geral'))} de ${brl(v('meta_geral'))} em promessas` : '' },
     ['coletor', 'operador_telemarketing'].includes(vinculo?.perfil ?? '')
       ? { rotulo: 'Previsão de comissão', icone: '%',
           valor: d ? brl(v('comissoes_pagas_valor')) : '—',
